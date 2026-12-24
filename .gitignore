@@ -1,0 +1,49 @@
+# Seus arquivos: originais, resultados e histórico nunca vão para o Git
+dados*/
+*.db
+*.db-*
+*.sqlite*
+
+# Senhas e chaves
+.env
+.env.*
+!.env.example
+.npmrc
+.pypirc
+.netrc
+secrets.*
+credentials*.json
+*.pem
+*.key
+*.pfx
+*.p12
+*.jks
+id_rsa*
+id_ed25519*
+
+# Programas e modelos de IA baixados (grandes demais)
+bin/
+modelos/
+*.onnx
+*.safetensors
+*.gguf
+
+# Gerados e dependências
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+node_modules/
+web/dist/
+web/public/pdfjs/
+
+# Registros, temporários e configurações pessoais
+*.log
+*.tmp
+*.dmp
+.vscode/
+.idea/
+.claude/settings.local.json
+Thumbs.db
+desktop.ini
