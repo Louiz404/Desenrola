@@ -102,6 +102,13 @@
   body {
     @apply bg-background text-foreground;
     }
+  /* O véu das janelas não cobre o espaço reservado à barra de rolagem: ele escurece junto. */
+  html:has([data-slot="dialog-overlay"]) {
+    background: color-mix(in srgb, var(--background), black 10%);
+    }
+  body {
+    min-height: 100dvh;
+    }
   html {
     @apply font-sans;
     scrollbar-gutter: stable; /* trocar de tela não desloca a página */
