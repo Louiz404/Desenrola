@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { type Tarefa, tamanho } from "@/lib/api";
 import { sobrepoe } from "@/lib/receitas";
+import { Leitura } from "./Leitura";
 import { cn } from "@/lib/utils";
 
 const NAVEGADOR_ABRE = /\.(jpe?g|jfif|png|webp|avif|gif)$/i;
@@ -27,7 +28,9 @@ export function Visor({ tarefa: t, fechar }: { tarefa: Tarefa; fechar: () => voi
         className="grid h-[92dvh] w-[96vw] max-w-[96vw] grid-rows-[minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-[28px] bg-card p-0 ring-0 sm:max-w-[96vw]"
       >
         <div className="relative isolate min-h-0">
-          {imagem ? (
+          {t.ferramenta === "transcrever" ? (
+            <Leitura t={t} />
+          ) : imagem ? (
             <Comparador t={t} real={real === "real"} />
           ) : ext === "pdf" ? (
             <iframe src={`${base}/resultado`} title={t.saida_nome!} className="size-full" />

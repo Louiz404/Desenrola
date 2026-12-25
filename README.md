@@ -10,7 +10,7 @@ Central pessoal de ferramentas de arquivo. Roda inteira neste computador.
 - [x] 2. Vídeo, áudio e GIF
 - [x] 3. PDF e documentos
 - [x] 4. Remover fundo
-- [ ] 5. Transcrição
+- [x] 5. Transcrição
 
 ## Instalar do zero
 
@@ -30,6 +30,18 @@ Remover fundo usa o BiRefNet (MIT, 490 MB): baixe
 e salve como `modelos/birefnet.onnx`. SHA-256: `3654c741eb80bd926ada8fed1713b506ccf8d30eb1f6487e87eb9f234f33df09`.
 Depois rode `.\.venv\Scripts\python.exe -m desenrola.tools.otimizar_fundo`: gera `modelos/birefnet-leve.onnx`, que faz
 o mesmo recorte 5x mais rápido e com menos memória de vídeo. Sem ele, o app usa o original.
+Transcrever usa o [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT) com Vulkan, que não tem versão pronta para
+placas AMD no Windows. Com o [Vulkan SDK](https://vulkan.lunarg.com/sdk/home#windows) e o
+[w64devkit](https://github.com/skeeto/w64devkit), compile a versão 1.9.6 e copie `whisper-cli.exe` para `bin/`:
+
+```sh
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=ON -DBUILD_SHARED_LIBS=OFF -DGGML_OPENMP=OFF -DCMAKE_EXE_LINKER_FLAGS=-static
+cmake --build build --target whisper-cli
+```
+
+Os modelos vão em `modelos/`:
+[`ggml-large-v3-q5_0.bin`](https://huggingface.co/ggerganov/whisper.cpp) como `whisper-large-v3.bin` e
+[`ggml-silero-v6.2.0.bin`](https://huggingface.co/ggml-org/whisper-vad) como `silero-vad.bin`.
 Documentos viram PDF pelo Word, Excel e PowerPoint instalados. O reconhecimento de texto é o do Windows (idioma Português).
 
 ## Desenvolver

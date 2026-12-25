@@ -1,6 +1,6 @@
 import {
   AudioLines, FileDown, FileStack, FileText, Film, ImageDown, ImagePlay, Images, LayoutGrid, LockKeyhole, type LucideIcon,
-  ScanText, Scissors, SquareDashed,
+  ScanText, Scissors, SquareDashed, TextQuote,
 } from "lucide-react";
 import type { IdFerramenta, Opcoes, Tarefa, Tipo } from "./api";
 
@@ -133,6 +133,31 @@ export const RECEITAS: Record<IdFerramenta, Receita> = {
       },
     ],
   },
+  transcrever: {
+    padrao: { idioma: "auto", formato: "docx", traduzir: false },
+    corte: true,
+    chave: { id: "traduzir", rotulo: "Traduzir para inglês", detalhe: "O texto sai em inglês, seja qual for a fala" },
+    campos: [
+      {
+        chave: "idioma", titulo: "Idioma da fala",
+        itens: [
+          ["auto", "Detectar"], ["pt", "Português"], ["en", "Inglês"], ["es", "Espanhol"], ["fr", "Francês"], ["it", "Italiano"],
+          ["de", "Alemão"], ["ja", "Japonês"],
+        ],
+        dica: (o) => (o.idioma === "auto" ? "Se você já sabe o idioma, escolher aqui evita engano em áudios curtos." : undefined),
+      },
+      {
+        chave: "formato", titulo: "Baixar como",
+        itens: [
+          ["docx", "Word", "Com a hora de cada parágrafo."],
+          ["txt", "Texto", "Só o que foi dito, sem horários."],
+          ["srt", "Legenda SRT", "Para vídeos, no YouTube ou no seu player."],
+          ["vtt", "Legenda VTT", "Para vídeos em sites."],
+        ],
+      },
+    ],
+    texto: "Depois de pronta, dá para ler, buscar e ouvir cada trecho aqui mesmo, e baixar nos outros formatos.",
+  },
   fundo: {
     padrao: { fundo: "transparente", formato: "png", aparar: false },
     corte: false,
@@ -249,8 +274,12 @@ export const ACOES: Record<Tipo, readonly Acao[]> = {
     { value: "video", label: "Converter", icone: Film },
     { value: "audio", label: "Extrair áudio", icone: AudioLines },
     { value: "gif", label: "Criar GIF", icone: ImagePlay },
+    { value: "transcrever", label: "Transcrever", icone: TextQuote },
   ],
-  audio: [{ value: "audio", label: "Converter", icone: AudioLines }],
+  audio: [
+    { value: "audio", label: "Converter", icone: AudioLines },
+    { value: "transcrever", label: "Transcrever", icone: TextQuote },
+  ],
   pdf: [
     { value: "pdf_comprimir", label: "Comprimir", icone: FileDown },
     { value: "pdf_juntar", label: "Juntar", icone: FileStack },

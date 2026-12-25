@@ -1,5 +1,5 @@
 import {
-  AudioLines, Download, Eye, FileText, Film, FolderArchive, ImageIcon, Play, SquareSplitHorizontal, Trash2,
+  AudioLines, Download, Eye, FileText, Film, FolderArchive, ImageIcon, Play, SquareSplitHorizontal, TextQuote, Trash2,
 } from "lucide-react";
 import { type ComponentProps, type ReactElement, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -19,6 +19,7 @@ const ICONE = { imagem: ImageIcon, video: Film, audio: AudioLines, pdf: FileText
 /** Como abrir o resultado aqui mesmo, ou null quando só dá para baixar (ZIP, Word). */
 function visao(t: Tarefa) {
   if (sobrepoe(t)) return { texto: "Comparar antes e depois", Icone: SquareSplitHorizontal };
+  if (t.ferramenta === "transcrever") return { texto: "Ler a transcrição", Icone: TextQuote };
   if (t.ferramenta === "video") return { texto: "Assistir", Icone: Play };
   if (t.ferramenta === "audio") return { texto: "Ouvir", Icone: Play };
   return /\.(gif|pdf|jpg|png|webp)$/.test(t.saida_nome ?? "") ? { texto: "Ver", Icone: Eye } : null;

@@ -130,7 +130,7 @@ export function Preparar(p: {
       </div>
 
       <div className="flex flex-col gap-6 border-t p-5 sm:p-7 lg:border-t-0 lg:border-l">
-        {ACOES[p.tipo].length > 5 && (
+        {ACOES[p.tipo].length > 3 && (
           <div role="group" aria-label="O que fazer" className="grid grid-cols-2 gap-2">
             {ACOES[p.tipo].map(({ value, label, icone: Icone }) => (
               <button
@@ -146,7 +146,7 @@ export function Preparar(p: {
             ))}
           </div>
         )}
-        {ACOES[p.tipo].length > 1 && ACOES[p.tipo].length <= 5 && (
+        {ACOES[p.tipo].length > 1 && ACOES[p.tipo].length <= 3 && (
           <GlassTabs
             aria-label="O que fazer"
             size="lg"

@@ -27,6 +27,7 @@ modelos/
 *.onnx
 *.safetensors
 *.gguf
+modelos/*.bin
 
 # Gerados e dependências
 .venv/

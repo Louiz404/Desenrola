@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import mimetypes
 import re
 import shutil
@@ -10,19 +11,19 @@ import uuid
 import zipfile
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Annotated, Any
-from urllib.parse import urlsplit
+from typing import Annotated, Any, Literal
+from urllib.parse import quote, urlsplit
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi import Path as PathParam
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ValidationError
 from starlette.background import BackgroundTask
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .fila import Fila
-from .tools import FERRAMENTAS
+from .tools import FERRAMENTAS, transcricao
 
 RAIZ = Path(__file__).resolve().parent.parent
 FOLGA_DISCO = 2 * 1024**3
@@ -163,6 +164,27 @@ def criar_app(dados: Path = RAIZ / "dados") -> FastAPI:
             fila.pasta(id) / t["saida"],
             filename=t["saida_nome"],
             content_disposition_type="attachment" if baixar else "inline",
+        )
+
+    def _transcricao(id: str) -> tuple[dict, dict]:
+        t = tarefa(id)
+        if t["estado"] != "pronta" or t["ferramenta"] != "transcrever":
+            raise HTTPException(409, "Não há transcrição pronta aqui")
+        return t, json.loads((fila.pasta(id) / "resultado.json").read_text(encoding="utf-8"))
+
+    @app.get("/api/tarefas/{id}/transcricao")
+    def ler_transcricao(id: str):
+        dados = _transcricao(id)[1]
+        return {"idioma": dados["idioma"], "paragrafos": dados["paragrafos"]}
+
+    @app.get("/api/tarefas/{id}/transcricao/{formato}")
+    def exportar_transcricao(id: str, formato: Literal["txt", "docx", "srt", "vtt"]):
+        t, dados = _transcricao(id)
+        nome = quote(f"{Path(t['nome']).stem}.{formato}")
+        return Response(
+            transcricao.exportar(dados, formato),
+            media_type="application/octet-stream",
+            headers={"Content-Disposition": f"attachment; filename*=UTF-8''{nome}"},
         )
 
     @app.get("/api/tarefas/{id}/original")

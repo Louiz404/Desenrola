@@ -175,3 +175,10 @@ def test_retoma_fila_apos_reinicio(tmp_path):
 )
 def test_nome_seguro(entrada, saida):
     assert nome_seguro(entrada) == saida
+
+
+def test_transcricao_so_existe_quando_pronta(api):
+    enviar(api, png())
+    [t] = esperar(api)
+    assert api.get(f"/api/tarefas/{t['id']}/transcricao").status_code == 409
+    assert api.get(f"/api/tarefas/{t['id']}/transcricao/pdf").status_code == 422

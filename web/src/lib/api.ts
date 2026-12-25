@@ -1,6 +1,6 @@
 export type Tipo = "imagem" | "video" | "audio" | "pdf" | "documento";
 export type IdFerramenta =
-  | "imagem" | "video" | "audio" | "gif" | "fundo" | "documento"
+  | "imagem" | "video" | "audio" | "gif" | "transcrever" | "fundo" | "documento"
   | `pdf_${"comprimir" | "juntar" | "organizar" | "dividir" | "imagens" | "word" | "ocr" | "senha"}`;
 export type Pagina = { n: number; giro: 0 | 90 | 180 | 270 };
 export type Opcoes = Record<string, string | number | boolean | null | Pagina[]>;
@@ -119,3 +119,7 @@ export function lerRelogio(texto: string): number | null {
 }
 
 export const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+export type Frase = { de: number; ate: number; texto: string };
+export type Transcricao = { idioma: string; paragrafos: Frase[][] };
+export const lerTranscricao = (id: string) => pedir(`/api/tarefas/${id}/transcricao`) as Promise<Transcricao>;
