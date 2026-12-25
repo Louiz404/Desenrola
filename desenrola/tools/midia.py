@@ -9,7 +9,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 from ..contexto import Contexto, ErroTarefa
-from .ffmpeg import ErroFFmpeg, Midia, rodar, sondar
+from .ffmpeg import SEGURO, ErroFFmpeg, Midia, rodar, sondar
 
 log = logging.getLogger("desenrola")
 
@@ -151,7 +151,7 @@ def converter_video(entrada: Path, pasta: Path, bruto: dict, ctx: Contexto) -> d
         mapa += ["-map", "0:a:0?" if op.tamanho_mb else "0:a?"]
     if legendas:
         mapa += ["-map", "0:s?", "-c:s", "copy"]
-    entrada_args = [*antes, "-protocol_whitelist", "file,pipe", "-i", str(entrada), *depois, *mapa]
+    entrada_args = [*antes, *SEGURO, "-i", str(entrada), *depois, *mapa]
     # Tira localização e dados do aparelho; faststart faz o vídeo abrir antes de carregar inteiro.
     final = ["-map_metadata", "-1"]
     if op.formato in {"mp4", "mov"}:
@@ -321,7 +321,7 @@ def converter_audio(entrada: Path, pasta: Path, bruto: dict, ctx: Contexto) -> d
     metadados = ["-map_metadata", "-1"] if m.video else []
     saida = pasta / f"resultado.{op.formato}"
     rodar(
-        [*antes, "-protocol_whitelist", "file,pipe", "-i", str(entrada), *depois,
+        [*antes, *SEGURO, "-i", str(entrada), *depois,
          "-map", "0:a:0", *codec, *capa, *metadados, str(saida)],
         ctx, duracao, ctx.progresso,
     )  # fmt: skip
@@ -339,7 +339,7 @@ def criar_gif(entrada: Path, pasta: Path, bruto: dict, ctx: Contexto) -> dict:
     escala = min(1.0, op.largura / m.largura)
     dim = _par(m.largura * escala), _par(m.altura * escala)
     filtros = ",".join([f"fps={op.fps}", *_filtros(m, *dim)])
-    origem = [*antes, "-protocol_whitelist", "file,pipe", "-i", str(entrada)]
+    origem = [*antes, *SEGURO, "-i", str(entrada)]
     v = f"0:{m.video['index']}"
     # Duas passagens: uma paleta de 256 cores feita sob medida evita o aspecto lavado.
     paleta, saida = pasta / "paleta.png", pasta / "resultado.gif"

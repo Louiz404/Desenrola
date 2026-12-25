@@ -35,7 +35,7 @@ export function Leitura({ t }: { t: Tarefa }) {
   const player = useRef<HTMLVideoElement>(null);
   const atual = useRef<HTMLSpanElement>(null);
   const video = tipoDaTarefa(t) === "video";
-  const base = `/api/tarefas/${t.id}`;
+  const base = `/api/tasks/${t.id}`;
   const busca = simples(texto.trim());
 
   useEffect(() => {
@@ -92,7 +92,7 @@ export function Leitura({ t }: { t: Tarefa }) {
           </Button>
           <div className="flex gap-1" role="group" aria-label="Baixar em outro formato">
             {FORMATOS.map(([id, nome]) => (
-              <Button key={id} variant="ghost" className="h-10 rounded-full px-3" render={<a href={`${base}/transcricao/${id}`} aria-label={`Baixar ${nome}`} />} nativeButton={false}>
+              <Button key={id} variant="ghost" className="h-10 rounded-full px-3" render={<a href={`${base}/transcript/${id}`} aria-label={`Baixar ${nome}`} />} nativeButton={false}>
                 {nome}
               </Button>
             ))}

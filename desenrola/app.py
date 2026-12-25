@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ValidationError
 from starlette.background import BackgroundTask
+from starlette.exceptions import HTTPException as ErroHTTP
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .fila import Fila
@@ -34,6 +35,34 @@ _RESERVADOS = {"con", "prn", "aux", "nul", *(f"{p}{n}" for p in ("com", "lpt") f
 # O registro do Windows às vezes diz que JavaScript é texto puro, e o navegador se recusa a executar.
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
+
+PROTECAO = {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Cross-Origin-Opener-Policy": "same-origin",
+}
+# A página só carrega e só conversa com o próprio Desenrola. O pdf.js usa WebAssembly; o Liquid Glass, estilos no elemento.
+POLITICA = "; ".join([
+    "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' blob: data:", "media-src 'self' blob:", "font-src 'self' blob: data:", "connect-src 'self' blob: data:",
+    "worker-src 'self' blob:", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'self'",
+])  # fmt: skip
+
+
+class Telas(StaticFiles):
+    """Os arquivos da interface. /merge-pdf e as outras telas são todas a mesma página."""
+
+    async def get_response(self, path: str, scope):
+        try:
+            resposta = await super().get_response(path, scope)
+        except ErroHTTP as e:
+            if e.status_code != 404 or "." in path or Path(path).parts[0] == "api":
+                raise
+            resposta = await super().get_response("index.html", scope)
+        if resposta.headers.get("content-type", "").startswith("text/html"):
+            resposta.headers["Cache-Control"] = "no-cache"
+        return resposta
 
 
 class Pedido(BaseModel):
@@ -62,17 +91,22 @@ def criar_app(dados: Path = RAIZ / "dados") -> FastAPI:
         yield
         fila.fechar()
 
-    app = FastAPI(title="Desenrola", lifespan=vida)
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=[*LOCAIS, "testserver"])
+    app = FastAPI(title="Desenrola", lifespan=vida, docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=LOCAIS)
 
     @app.middleware("http")
     async def so_da_propria_pagina(request: Request, call_next):
-        # Impede que um site qualquer aberto no navegador use esta API.
+        # Impede que um site qualquer aberto no navegador use esta API, inclusive outro servidor deste computador.
+        api = request.url.path.startswith("/api/")
+        if api and request.headers.get("sec-fetch-site") in {"cross-site", "same-site"}:
+            return JSONResponse({"detail": "Origem não permitida"}, 403)
         origem = request.headers.get("origin")
         if origem and request.method != "GET" and urlsplit(origem).hostname not in LOCAIS:
             return JSONResponse({"detail": "Origem não permitida"}, 403)
         resposta = await call_next(request)
-        resposta.headers["X-Content-Type-Options"] = "nosniff"
+        resposta.headers.update(PROTECAO)
+        # O leitor de PDF do Chrome não abre com a política completa; nos arquivos basta impedir a moldura alheia.
+        resposta.headers["Content-Security-Policy"] = "frame-ancestors 'self'" if api else POLITICA
         return resposta
 
     def tarefa(id: str) -> dict:
@@ -81,26 +115,28 @@ def criar_app(dados: Path = RAIZ / "dados") -> FastAPI:
             raise HTTPException(404, "Tarefa não encontrada")
         return t
 
-    @app.get("/api/ferramentas")
+    @app.get("/api/tools")
     def ferramentas():
         return [{"id": f.id, "nome": f.nome, "extensoes": sorted(f.extensoes)} for f in FERRAMENTAS.values()]
 
-    @app.get("/api/tarefas")
+    @app.get("/api/tasks")
     def listar():
         return fila.listar()
 
     # Um envio tem um ou mais arquivos, gravados direto na pasta da futura tarefa, e um pedido de início.
 
-    @app.put("/api/envios/{envio}/{ordem}", status_code=201)
-    async def receber(request: Request, envio: uuid.UUID, ordem: Annotated[int, PathParam(ge=0, le=9999)], nome: str):
+    @app.put("/api/uploads/{envio}/{ordem}", status_code=201)
+    async def receber(request: Request, envio: uuid.UUID, ordem: Annotated[int, PathParam(ge=0, le=9999)], name: str):
         """O corpo é o arquivo puro: vídeos têm vários GB."""
         if fila.obter(envio.hex):
             raise HTTPException(409, "Este envio já começou")
-        nome = nome_seguro(nome)
+        nome = nome_seguro(name)
         if not any(Path(nome).suffix.lower() in f.extensoes for f in FERRAMENTAS.values()):
             raise HTTPException(415, "Esse tipo de arquivo ainda não é aceito")
         # Espaço para a cópia, para um resultado do mesmo tamanho e uma folga para o Windows.
-        tamanho = int(request.headers.get("content-length") or 0)
+        if "content-length" not in request.headers:
+            raise HTTPException(411, "Falta o tamanho do arquivo")
+        tamanho = int(request.headers["content-length"])
         if tamanho * 2 + FOLGA_DISCO > shutil.disk_usage(dados).free:
             raise HTTPException(507, "Não há espaço em disco suficiente para este arquivo")
         destino = fila.pasta(envio.hex) / "entrada" / f"{ordem:04}-{nome}"
@@ -114,13 +150,13 @@ def criar_app(dados: Path = RAIZ / "dados") -> FastAPI:
             raise
         return {"ok": True}
 
-    @app.delete("/api/envios/{envio}")
+    @app.delete("/api/uploads/{envio}")
     def desistir(envio: uuid.UUID):
         if not fila.obter(envio.hex):
             shutil.rmtree(fila.pasta(envio.hex), ignore_errors=True)
         return {"ok": True}
 
-    @app.post("/api/envios/{envio}/iniciar", status_code=201)
+    @app.post("/api/uploads/{envio}/start", status_code=201)
     def iniciar(envio: uuid.UUID, pedido: Pedido):
         id = envio.hex
         if fila.obter(id):
@@ -149,21 +185,21 @@ def criar_app(dados: Path = RAIZ / "dados") -> FastAPI:
             nome = f"{nome} e mais {len(entradas) - 1}"
         return fila.adicionar(id, str(pedido.lote), f.id, opcoes, entradas, nome)
 
-    @app.post("/api/tarefas/{id}/cancelar")
+    @app.post("/api/tasks/{id}/cancel")
     def cancelar(id: str):
         tarefa(id)
         fila.cancelar(id)
         return {"ok": True}
 
-    @app.get("/api/tarefas/{id}/resultado")
-    def resultado(id: str, baixar: bool = False):
+    @app.get("/api/tasks/{id}/result")
+    def resultado(id: str, download: bool = False):
         t = tarefa(id)
         if t["estado"] != "pronta":
             raise HTTPException(409, "Ainda não está pronta")
         return FileResponse(
             fila.pasta(id) / t["saida"],
             filename=t["saida_nome"],
-            content_disposition_type="attachment" if baixar else "inline",
+            content_disposition_type="attachment" if download else "inline",
         )
 
     def _transcricao(id: str) -> tuple[dict, dict]:
@@ -172,12 +208,12 @@ def criar_app(dados: Path = RAIZ / "dados") -> FastAPI:
             raise HTTPException(409, "Não há transcrição pronta aqui")
         return t, json.loads((fila.pasta(id) / "resultado.json").read_text(encoding="utf-8"))
 
-    @app.get("/api/tarefas/{id}/transcricao")
+    @app.get("/api/tasks/{id}/transcript")
     def ler_transcricao(id: str):
         dados = _transcricao(id)[1]
         return {"idioma": dados["idioma"], "paragrafos": dados["paragrafos"]}
 
-    @app.get("/api/tarefas/{id}/transcricao/{formato}")
+    @app.get("/api/tasks/{id}/transcript/{formato}")
     def exportar_transcricao(id: str, formato: Literal["txt", "docx", "srt", "vtt"]):
         t, dados = _transcricao(id)
         nome = quote(f"{Path(t['nome']).stem}.{formato}")
@@ -187,28 +223,28 @@ def criar_app(dados: Path = RAIZ / "dados") -> FastAPI:
             headers={"Content-Disposition": f"attachment; filename*=UTF-8''{nome}"},
         )
 
-    @app.get("/api/tarefas/{id}/original")
+    @app.get("/api/tasks/{id}/original")
     def original(id: str):
         t = tarefa(id)
         return FileResponse(fila.pasta(id) / "entrada" / t["entrada"])
 
-    @app.get("/api/tarefas/{id}/previa")
-    def previa(id: str, tamanho: int = 160):
+    @app.get("/api/tasks/{id}/preview")
+    def previa(id: str, size: int = 160):
         t = tarefa(id)
-        if tamanho not in (160, 2400):
+        if size not in (160, 2400):
             raise HTTPException(400, "Tamanho inválido")
-        saida = fila.pasta(id) / f"previa{tamanho}.webp"
+        saida = fila.pasta(id) / f"previa{size}.webp"
         if not saida.exists():
             # Em PDF e em recorte, a miniatura do resultado diz mais que a do original.
-            pronto = t["saida"] and (t["saida"].endswith(".pdf") or (t["ferramenta"] == "fundo" and tamanho == 160))
+            pronto = t["saida"] and (t["saida"].endswith(".pdf") or (t["ferramenta"] == "fundo" and size == 160))
             origem = fila.pasta(id) / t["saida"] if pronto else fila.pasta(id) / "entrada" / t["entrada"]
             try:
-                FERRAMENTAS[t["ferramenta"]].previa(origem, saida, tamanho)
+                FERRAMENTAS[t["ferramenta"]].previa(origem, saida, size)
             except Exception as e:
                 raise HTTPException(422, "Sem prévia para este arquivo") from e
         return FileResponse(saida, headers={"Cache-Control": "private, max-age=86400"})
 
-    @app.get("/api/lotes/{lote}/zip")
+    @app.get("/api/batches/{lote}/zip")
     def baixar_lote(lote: str):
         prontas = [t for t in fila.do_lote(lote) if t["estado"] == "pronta"]
         if not prontas:
@@ -227,11 +263,11 @@ def criar_app(dados: Path = RAIZ / "dados") -> FastAPI:
         caminho = Path(tmp.name)
         return FileResponse(caminho, filename="desenrola.zip", background=BackgroundTask(caminho.unlink))
 
-    @app.delete("/api/lotes/{lote}")
+    @app.delete("/api/batches/{lote}")
     def apagar_lote(lote: str):
         return {"apagadas": fila.apagar_lote(lote)}
 
     web = RAIZ / "web" / "dist"
     if web.exists():
-        app.mount("/", StaticFiles(directory=web, html=True))
+        app.mount("/", Telas(directory=web, html=True))
     return app

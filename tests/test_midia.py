@@ -185,3 +185,15 @@ def test_gif_longo_explica(tmp_path):
 def test_miniatura(tmp_path):
     miniatura(gerar(tmp_path / "a.mp4", seg=1), tmp_path / "m.webp", 160)
     assert Image.open(tmp_path / "m.webp").size == (160, 90)
+
+
+@pytest.mark.parametrize("lista", [
+    "#EXTM3U\n#EXT-X-TARGETDURATION:3\n#EXTINF:3,\nsegredo.ts\n#EXT-X-ENDLIST\n",
+    "ffconcat version 1.0\nfile segredo.ts\n",
+])  # fmt: skip
+def test_lista_disfarcada_nao_puxa_outros_arquivos(tmp_path, lista):
+    gerar(tmp_path / "segredo.ts", seg=1)
+    e = tmp_path / "a.ts"
+    e.write_text(lista)
+    with pytest.raises(ErroTarefa):
+        converter_video(e, tmp_path, {}, Contexto())

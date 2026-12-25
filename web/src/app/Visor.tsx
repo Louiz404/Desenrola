@@ -18,7 +18,7 @@ const XADREZ =
 export function Visor({ tarefa: t, fechar }: { tarefa: Tarefa; fechar: () => void }) {
   const [real, setReal] = useState("ajustar");
   const [falhou, setFalhou] = useState(false);
-  const base = `/api/tarefas/${t.id}`;
+  const base = `/api/tasks/${t.id}`;
   const imagem = sobrepoe(t);
   const ext = t.saida_nome!.split(".").pop()!;
   return (
@@ -33,7 +33,7 @@ export function Visor({ tarefa: t, fechar }: { tarefa: Tarefa; fechar: () => voi
           ) : imagem ? (
             <Comparador t={t} real={real === "real"} />
           ) : ext === "pdf" ? (
-            <iframe src={`${base}/resultado`} title={t.saida_nome!} className="size-full" />
+            <iframe src={`${base}/result`} title={t.saida_nome!} className="size-full" />
           ) : falhou ? (
             <p className="grid h-full place-items-center p-8 text-center text-muted-foreground">
               O navegador não toca este formato. Baixe e abra no seu player.
@@ -41,10 +41,10 @@ export function Visor({ tarefa: t, fechar }: { tarefa: Tarefa; fechar: () => voi
           ) : (
             <div className={cn("grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center", t.ferramenta === "fundo" ? XADREZ : "bg-black")}>
               {["gif", "jpg", "png", "webp"].includes(ext) ? (
-                <img src={`${base}/resultado`} alt={t.saida_nome!} className="max-h-full max-w-full" />
+                <img src={`${base}/result`} alt={t.saida_nome!} className="max-h-full max-w-full" />
               ) : (
                 <video
-                  src={`${base}/resultado`}
+                  src={`${base}/result`}
                   controls
                   autoPlay
                   onError={() => setFalhou(true)}
@@ -78,7 +78,7 @@ export function Visor({ tarefa: t, fechar }: { tarefa: Tarefa; fechar: () => voi
           </p>
           {ext === "pdf" && <Button variant="ghost" className="ml-auto h-10 rounded-full px-4" onClick={fechar}>Fechar</Button>}
           <GlassButton asChild material="tinted" className={cn("bg-primary text-primary-foreground", ext !== "pdf" && "ml-auto")} icon={<Download />} iconPosition="start">
-            <a href={`${base}/resultado?baixar=true`}>Baixar</a>
+            <a href={`${base}/result?download=true`}>Baixar</a>
           </GlassButton>
         </footer>
       </DialogContent>
@@ -88,13 +88,13 @@ export function Visor({ tarefa: t, fechar }: { tarefa: Tarefa; fechar: () => voi
 
 function Comparador({ t, real }: { t: Tarefa; real: boolean }) {
   const [corte, setCorte] = useState(50);
-  const base = `/api/tarefas/${t.id}`;
-  const original = NAVEGADOR_ABRE.test(t.nome) ? `${base}/original` : `${base}/previa?tamanho=2400`;
+  const base = `/api/tasks/${t.id}`;
+  const original = NAVEGADOR_ABRE.test(t.nome) ? `${base}/original` : `${base}/preview?size=2400`;
   const medida = real ? "max-w-none" : "max-h-[calc(92dvh-4.5rem)] max-w-full";
   return (
     <div className={cn("flex size-full overflow-auto", XADREZ)}>
       <div className={cn("relative m-auto shrink-0", !real && "max-w-full")}>
-        <img src={`${base}/resultado`} alt="Depois" className={cn("block", medida)} />
+        <img src={`${base}/result`} alt="Depois" className={cn("block", medida)} />
         <img
           src={original}
           alt="Antes"

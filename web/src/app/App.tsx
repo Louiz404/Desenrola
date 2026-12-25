@@ -1,21 +1,26 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   GlassDialog, GlassDialogClose, GlassDialogContent, GlassDialogDescription, GlassDialogFooter, GlassDialogTitle,
 } from "@/components/liquid-glass/glass-dialog";
 import { GlassToaster, toast } from "@/components/liquid-glass/glass-toast";
+import { buttonVariants } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import {
   apagarLote, cancelar, enviar, type Ferramenta, type IdFerramenta, listarFerramentas, listarTarefas, mensagem,
   type Opcoes, type Tarefa, tamanho, type Tipo,
 } from "@/lib/api";
 import { comparavel, RECEITAS } from "@/lib/receitas";
+import { Elo, ir, useRota } from "@/lib/rota";
+import { aceita, TELAS } from "@/lib/telas";
+import { cn } from "@/lib/utils";
 import { Lote } from "./Historico";
-import { Palco } from "./Palco";
-import { type Pendente, Preparar } from "./Preparar";
+import { Inicio } from "./Inicio";
+import { Oficina } from "./Oficina";
+import type { Pendente } from "./Preparar";
 import { Tema } from "./Tema";
 import { Visor } from "./Visor";
 
-const TIPOS: Tipo[] = ["video", "audio", "pdf", "documento", "imagem"];
+const RECENTES = 5;
 /* A ordem importa: as ferramentas de áudio e de juntar também aceitam arquivos de outros tipos. */
 const DONA: [Tipo, IdFerramenta][] = [
   ["imagem", "imagem"], ["video", "video"], ["audio", "audio"], ["pdf", "pdf_comprimir"], ["documento", "documento"],
@@ -23,6 +28,8 @@ const DONA: [Tipo, IdFerramenta][] = [
 const ativa = (t: Tarefa) => t.estado === "fila" || t.estado === "rodando";
 
 export function App() {
+  const rota = useRota();
+  const tela = TELAS.find((t) => t.caminho === rota);
   const [ferramentas, setFerramentas] = useState<Ferramenta[]>([]);
   const [tarefas, setTarefas] = useState<Tarefa[]>([]);
   const [pendentes, setPendentes] = useState<Pendente[]>([]);
@@ -81,26 +88,32 @@ export function App() {
     }
   }, [lotes, envio]);
 
+  useEffect(() => {
+    const nome = tela?.titulo ?? (rota === "/history" ? "Histórico" : null);
+    document.title = nome ? `${nome} | Desenrola` : "Desenrola";
+  }, [rota, tela]);
+
   const receber = useCallback(
     (lista: Iterable<File>) => {
       if (!ferramentas.length) return;
-      const aceita = (id: IdFerramenta, ext: string) => ferramentas.find((f) => f.id === id)?.extensoes.includes(ext);
+      const abre = (id: IdFerramenta, ext: string) => ferramentas.find((f) => f.id === id)?.extensoes.includes(ext);
       const novos: Pendente[] = [];
       const fora: string[] = [];
       for (const arquivo of lista) {
         const ext = arquivo.name.slice(arquivo.name.lastIndexOf(".")).toLowerCase();
-        const tipo = DONA.find(([, id]) => aceita(id, ext))?.[0];
-        if (tipo) novos.push({ chave: crypto.randomUUID(), arquivo, tipo });
+        const tipo = DONA.find(([, id]) => abre(id, ext))?.[0];
+        if (tipo && (!tela || aceita(tela, tipo))) novos.push({ chave: crypto.randomUUID(), arquivo, tipo });
         else fora.push(arquivo.name);
       }
       setPendentes((p) => [...p, ...novos]);
+      if (novos.length && !tela) ir("/");
       if (fora.length) {
-        toast.warning("Ainda não sei abrir", {
+        toast.warning(tela ? "Esta ferramenta não abre" : "Ainda não sei abrir", {
           description: fora.slice(0, 2).join(", ") + (fora.length > 2 ? ` e mais ${fora.length - 2}` : ""),
         });
       }
     },
-    [ferramentas],
+    [ferramentas, tela],
   );
 
   // A janela inteira aceita arquivos soltos ou colados.
@@ -174,73 +187,120 @@ export function App() {
 
   const alvo = apagando?.itens.length === 1 ? apagando.itens[0].nome : `${apagando?.itens.length} arquivos`;
 
+  const andamento = tarefas.filter(ativa).length;
+  const extensoes = ferramentas
+    .filter((f) => !tela || f.id === tela.ferramenta)
+    .flatMap((f) => f.extensoes)
+    .filter((e) => !tela || DONA.some(([tipo, id]) => aceita(tela, tipo) && ferramentas.find((f) => f.id === id)?.extensoes.includes(e)));
+
+  const lista = (quais: typeof lotes) => (
+    <ul className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
+      {quais.map(([lote, itens]) => (
+        <Lote
+          key={lote}
+          lote={lote}
+          itens={itens}
+          ver={setVendo}
+          cancelar={(t) => tentar(() => cancelar(t.id))}
+          apagar={(l, i) => {
+            setApagando({ lote: l, itens: i });
+            setConfirmar(true);
+          }}
+        />
+      ))}
+    </ul>
+  );
+
+  const progresso = envio !== null && (
+    <div className="rounded-[22px] bg-card px-5 py-4">
+      <p className="mb-2.5 text-sm font-medium">Preparando os arquivos</p>
+      <Progress value={Math.round(envio * 100)} aria-label="Preparando os arquivos" />
+    </div>
+  );
+
+  const daTela = tela ? lotes.filter(([, itens]) => itens[0].ferramenta === tela.ferramenta) : [];
+
   return (
     <div className="mx-auto grid max-w-[78rem] overflow-x-clip grid-cols-[minmax(0,1fr)] gap-5 px-4 pb-20 sm:px-8">
       <header className="flex items-center gap-3 pt-5">
-        <img src="/icone.svg" alt="" className="size-9" />
-        <span className="text-xl font-semibold tracking-[-0.03em]">Desenrola</span>
-        <div className="ml-auto"><Tema /></div>
+        <Elo href="/" className="flex items-center gap-3 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring">
+          <img src="/icon.svg" alt="" className="size-9" />
+          <span className="text-xl font-semibold tracking-[-0.03em]">Desenrola</span>
+        </Elo>
+        <nav aria-label="Principal" className="ml-auto flex items-center gap-1">
+          <Aba href="/" atual={rota === "/"} className="max-sm:hidden">Ferramentas</Aba>
+          <Aba href="/history" atual={rota === "/history"}>
+            Histórico
+            {andamento > 0 && (
+              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-imagem px-1.5 text-xs text-white tabular-nums" title="Em andamento">
+                {andamento}
+              </span>
+            )}
+          </Aba>
+        </nav>
+        <Tema />
       </header>
 
       <main className="grid grid-cols-[minmax(0,1fr)] gap-5">
         {semServidor && (
           <p role="alert" className="rounded-2xl bg-card px-5 py-3.5 font-medium text-destructive">{semServidor}</p>
         )}
-
-        <Palco arrastando={arrastando} compacto={pendentes.length > 0} escolher={() => seletor.current?.click()} />
         <input
           ref={seletor}
           type="file"
           multiple
           hidden
-          accept={[...new Set(ferramentas.flatMap((f) => f.extensoes))].join(",")}
+          accept={[...new Set(extensoes)].join(",")}
           onChange={(e) => {
             receber(e.target.files ?? []);
             e.target.value = "";
           }}
         />
 
-        {TIPOS.map((tipo) => {
-          const itens = pendentes.filter((x) => x.tipo === tipo);
-          return itens.length > 0 && (
-            <Preparar
-              key={tipo}
-              tipo={tipo}
-              itens={itens}
-              ocupado={envio !== null}
-              tirar={tirar}
-              ordenar={(novos) => setPendentes((l) => [...l.filter((x) => x.tipo !== tipo), ...novos])}
-              processar={processar}
-            />
-          );
-        })}
-
-        {envio !== null && (
-          <div className="rounded-[22px] bg-card px-5 py-4">
-            <p className="mb-2.5 text-sm font-medium">Preparando os arquivos</p>
-            <Progress value={Math.round(envio * 100)} aria-label="Preparando os arquivos" />
-          </div>
-        )}
-
-        {lotes.length > 0 && (
-          <section className="mt-4">
-            <h2 className="mb-3 px-1 text-2xl font-semibold tracking-[-0.03em]">Histórico</h2>
-            <ul className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
-              {lotes.map(([lote, itens]) => (
-                <Lote
-                  key={lote}
-                  lote={lote}
-                  itens={itens}
-                  ver={setVendo}
-                  cancelar={(t) => tentar(() => cancelar(t.id))}
-                  apagar={(l, i) => {
-                    setApagando({ lote: l, itens: i });
-                    setConfirmar(true);
-                  }}
-                />
-              ))}
-            </ul>
-          </section>
+        {tela ? (
+          <Oficina
+            key={tela.caminho}
+            tela={tela}
+            pendentes={pendentes}
+            arrastando={arrastando}
+            ocupado={envio !== null}
+            escolher={() => seletor.current?.click()}
+            tirar={tirar}
+            ordenar={(novos) => setPendentes((l) => [...l.filter((x) => !novos.some((n) => n.chave === x.chave)), ...novos])}
+            processar={processar}
+          >
+            {progresso}
+            {daTela.length > 0 && (
+              <section className="mt-4">
+                <header className="mb-3 flex items-baseline justify-between px-1">
+                  <h2 className="text-2xl font-semibold tracking-[-0.03em]">Recentes</h2>
+                  {lotes.length > Math.min(daTela.length, RECENTES) && (
+                    <Elo href="/history" className="rounded-lg px-1 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring">
+                      Ver todo o histórico
+                    </Elo>
+                  )}
+                </header>
+                {lista(daTela.slice(0, RECENTES))}
+              </section>
+            )}
+          </Oficina>
+        ) : rota === "/" ? (
+          <Inicio
+            pendentes={pendentes}
+            arrastando={arrastando}
+            escolher={() => seletor.current?.click()}
+            limpar={() => setPendentes([])}
+          />
+        ) : rota === "/history" ? (
+          <>
+            <h1 className="px-1 pt-3 text-3xl font-semibold tracking-[-0.035em] sm:text-4xl">Histórico</h1>
+            {progresso}
+            {lotes.length ? lista(lotes) : (
+              <Vazio texto="O que você desenrolar aparece aqui, até você apagar." />
+            )}
+          </>
+        ) : (
+          <Vazio texto="Esta página não existe." />
         )}
       </main>
 
@@ -262,6 +322,28 @@ export function App() {
       </GlassDialog>
 
       <GlassToaster aria-label="Avisos" labels={{ less: "Mostrar menos", clear: "Limpar" }} />
+    </div>
+  );
+}
+
+function Aba({ atual, className, ...resto }: ComponentProps<typeof Elo> & { atual: boolean }) {
+  return (
+    <Elo
+      {...resto}
+      aria-current={atual ? "page" : undefined}
+      className={cn(
+        "flex h-10 items-center gap-2 rounded-full px-3.5 text-[0.95rem] font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring aria-[current=page]:text-foreground",
+        className,
+      )}
+    />
+  );
+}
+
+function Vazio({ texto }: { texto: string }) {
+  return (
+    <div className="grid justify-items-center gap-4 rounded-[28px] bg-card px-6 py-20 text-center">
+      <p className="text-muted-foreground">{texto}</p>
+      <Elo href="/" className={cn(buttonVariants({ variant: "secondary" }), "h-10 rounded-full px-4")}>Escolher uma ferramenta</Elo>
     </div>
   );
 }

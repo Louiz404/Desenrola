@@ -2,13 +2,13 @@ import { AudioLines, FileText, Film, ImageIcon, X } from "lucide-react";
 import { type ComponentProps, useEffect, useId, useState } from "react";
 import { Switch } from "@/components/liquid-glass/controls/Switch";
 import { GlassButton } from "@/components/liquid-glass/glass-button";
-import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { type IdFerramenta, lerRelogio, type Opcoes, type Pagina, tamanho, type Tipo } from "@/lib/api";
-import { ACOES, type Campo, COR, NOMES, opcoesSalvas, RECEITAS, type Valor } from "@/lib/receitas";
+import { type Campo, contar, opcoesSalvas, RECEITAS, type Valor } from "@/lib/receitas";
 import { ARRASTAVEL, useOrdem } from "@/lib/useOrdem";
+import type { TELAS } from "@/lib/telas";
 import { useUrl } from "@/lib/useUrl";
 import { cn } from "@/lib/utils";
 import { Corte } from "./Corte";
@@ -19,20 +19,19 @@ export type Pendente = { chave: string; arquivo: File; tipo: Tipo; erro?: string
 const ICONE = { imagem: ImageIcon, video: Film, audio: AudioLines, pdf: FileText, documento: FileText };
 
 export function Preparar(p: {
-  tipo: Tipo;
+  tela: (typeof TELAS)[number];
   itens: Pendente[];
   ocupado: boolean;
   tirar: (chaves: string[]) => void;
   ordenar: (itens: Pendente[]) => void;
   processar: (f: IdFerramenta, opcoes: Opcoes, itens: Pendente[]) => void;
 }) {
-  const [ferramenta, setFerramenta] = useState<IdFerramenta>(ACOES[p.tipo][0].value);
-  const [todas, setTodas] = useState<Partial<Record<IdFerramenta, Opcoes>>>({});
+  const { ferramenta } = p.tela;
+  const [opcoes, setOpcoes] = useState(() => opcoesSalvas(ferramenta));
   const [paginas, setPaginas] = useState<Pagina[] | null>(null);
   const [senha, setSenha] = useState("");
   const [corte, setCorte] = useState({ inicio: "", fim: "" });
   const receita = RECEITAS[ferramenta];
-  const opcoes = todas[ferramenta] ?? opcoesSalvas(ferramenta);
   const unico = p.itens.length === 1 ? p.itens[0] : null;
   const temCorte = receita.corte && unico;
 
@@ -55,7 +54,7 @@ export function Preparar(p: {
   function mudar(chave: string, valor: Valor) {
     const novas = { ...opcoes, [chave]: valor };
     if (novas.fundo === "transparente" && novas.formato === "jpg") novas.formato = "png"; // JPG não tem transparência
-    setTodas({ ...todas, [ferramenta]: novas });
+    setOpcoes(novas);
     localStorage.setItem(`desenrola.${ferramenta}`, JSON.stringify(novas));
   }
 
@@ -65,7 +64,7 @@ export function Preparar(p: {
       ? "Deixe só um PDF para organizar as páginas."
       : ferramenta === "pdf_organizar" && !paginas
         ? "Mude alguma página para continuar."
-        : ferramenta === "pdf_juntar" && p.tipo === "pdf" && unico
+        : ferramenta === "pdf_juntar" && unico?.tipo === "pdf"
           ? "Adicione outro PDF para juntar."
           : ferramenta === "pdf_senha" && !senha
             ? "Digite a senha."
@@ -79,19 +78,19 @@ export function Preparar(p: {
     p.processar(ferramenta, { ...opcoes, ...extras }, p.itens);
   }
 
-  const [um, varios] = NOMES[p.tipo];
+  const quantos = contar(p.itens);
   const total = p.itens.reduce((s, i) => s + i.arquivo.size, 0);
 
   return (
     <section
-      aria-label={`Preparar ${varios}`}
+      aria-label="Ajustes"
       className="grid grid-cols-[minmax(0,1fr)] rounded-[28px] bg-card lg:grid-cols-[minmax(0,1fr)_25rem]"
     >
       <div className="flex min-w-0 flex-col gap-4 p-5 sm:p-7 lg:sticky lg:top-0 lg:self-start">
         <header className="flex items-center gap-3">
-          <span className="size-3 rounded-full" style={{ background: COR[p.tipo] }} />
+          <span className="size-3 rounded-full" style={{ background: p.tela.cor }} />
           <h2 className="min-w-0 truncate text-lg font-semibold tracking-tight">
-            {unico ? unico.arquivo.name : `${p.itens.length} ${varios}`}
+            {unico ? unico.arquivo.name : quantos}
           </h2>
           <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{tamanho(total)}</span>
           <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={() => p.tirar(p.itens.map((i) => i.chave))}>
@@ -99,19 +98,19 @@ export function Preparar(p: {
           </Button>
         </header>
         {unico?.erro && <p className="text-sm text-destructive">{unico.erro}</p>}
-        {unico && p.tipo === "pdf" ? (
+        {unico?.tipo === "pdf" ? (
           <Paginas
             key={unico.chave}
             arquivo={unico.arquivo}
             paginas={paginas}
             mudar={ferramenta === "pdf_organizar" ? setPaginas : undefined}
           />
-        ) : unico && p.tipo === "documento" ? (
+        ) : unico?.tipo === "documento" ? (
           <p className="grid place-items-center rounded-2xl bg-muted py-20 text-muted-foreground">
             <FileText className="size-10" strokeWidth={1.25} />
           </p>
-        ) : unico && p.tipo !== "imagem" ? (
-          <Corte key={unico.chave} arquivo={unico.arquivo} tipo={p.tipo} cortar={!!temCorte} valor={corte} mudar={setCorte} erro={erroCorte} />
+        ) : unico && unico.tipo !== "imagem" ? (
+          <Corte key={unico.chave} arquivo={unico.arquivo} tipo={unico.tipo} cortar={!!temCorte} valor={corte} mudar={setCorte} erro={erroCorte} />
         ) : unico ? (
           <Imagem arquivo={unico.arquivo} className="max-h-[30rem] w-full rounded-2xl object-contain" />
         ) : (
@@ -130,35 +129,9 @@ export function Preparar(p: {
       </div>
 
       <div className="flex flex-col gap-6 border-t p-5 sm:p-7 lg:border-t-0 lg:border-l">
-        {ACOES[p.tipo].length > 3 && (
-          <div role="group" aria-label="O que fazer" className="grid grid-cols-2 gap-2">
-            {ACOES[p.tipo].map(({ value, label, icone: Icone }) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={value === ferramenta}
-                onClick={() => setFerramenta(value)}
-                className="flex items-center gap-2.5 rounded-xl bg-muted px-3 py-2.5 text-left text-sm leading-tight font-medium transition-colors outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring aria-pressed:bg-primary aria-pressed:text-primary-foreground"
-              >
-                <Icone className="size-4.5 shrink-0" strokeWidth={1.75} />
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
-        {ACOES[p.tipo].length > 1 && ACOES[p.tipo].length <= 3 && (
-          <GlassTabs
-            aria-label="O que fazer"
-            size="lg"
-            className="self-start"
-            value={ferramenta}
-            onValueChange={(v: string) => setFerramenta(v as IdFerramenta)}
-            options={ACOES[p.tipo].map(({ value, label }) => ({ value, label }))}
-          />
-        )}
         {receita.campos
           // O tamanho da página só interessa quando há imagens entrando.
-          .filter((c) => (c.mostrar?.(opcoes) ?? true) && !(c.chave === "pagina" && p.tipo === "pdf"))
+          .filter((c) => (c.mostrar?.(opcoes) ?? true) && !(c.chave === "pagina" && p.itens.every((i) => i.tipo === "pdf")))
           .map((c) => (
           <Grupo key={`${ferramenta}.${c.chave}`} campo={c} opcoes={opcoes} mudar={(v) => mudar(c.chave, v)} />
         ))}
@@ -198,7 +171,7 @@ export function Preparar(p: {
             disabled={p.ocupado || !!erroCorte || !!falta}
             onClick={processar}
           >
-            {`Desenrolar ${p.itens.length} ${p.itens.length === 1 ? um : varios}`}
+            {`Desenrolar ${quantos}`}
           </GlassButton>
         </div>
       </div>

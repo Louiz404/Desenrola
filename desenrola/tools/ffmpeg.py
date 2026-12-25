@@ -18,6 +18,11 @@ _SEM_JANELA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # Prioridade baixa: o PC continua usável durante uma conversão longa.
 _DISCRETO = _SEM_JANELA | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 
+# Um "vídeo" pode ser uma lista (HLS, concat) apontando para a internet ou para outros arquivos daqui.
+# Só valem formatos que carregam o próprio conteúdo, lidos do disco.
+FORMATOS = "mov,matroska,webm,avi,asf,flv,live_flv,mpeg,mpegts,mpegvideo,h264,hevc,m4v,mp3,aac,loas,wav,w64,flac,ogg,aiff,ac3,eac3"
+SEGURO = ["-protocol_whitelist", "file,pipe", "-format_whitelist", FORMATOS]
+
 
 class ErroFFmpeg(Exception):
     pass
@@ -55,7 +60,7 @@ class Midia:
 def _duracao_pelos_pacotes(caminho: Path) -> float | None:
     """Gravações do navegador (MediaRecorder) não trazem a duração: lê o arquivo até o fim."""
     with subprocess.Popen(
-        [_programa("ffprobe"), "-v", "error", "-show_entries", "packet=pts_time", "-of", "csv=p=0", str(caminho)],
+        [_programa("ffprobe"), "-v", "error", *SEGURO, "-show_entries", "packet=pts_time", "-of", "csv=p=0", str(caminho)],
         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8", creationflags=_SEM_JANELA,
     ) as p:  # fmt: skip
         maior = 0.0
@@ -69,7 +74,7 @@ def _duracao_pelos_pacotes(caminho: Path) -> float | None:
 
 def sondar(caminho: Path) -> Midia:
     r = subprocess.run(
-        [_programa("ffprobe"), "-v", "error", "-show_format", "-show_streams", "-of", "json", str(caminho)],
+        [_programa("ffprobe"), "-v", "error", *SEGURO, "-show_format", "-show_streams", "-of", "json", str(caminho)],
         capture_output=True, encoding="utf-8", errors="replace", creationflags=_SEM_JANELA, timeout=60,
     )  # fmt: skip
     if r.returncode:
@@ -141,7 +146,7 @@ def miniatura(entrada: Path, saida: Path, lado: int) -> None:
     parcial = saida.with_name(f"parcial-{saida.name}")
     r = subprocess.run(
         [_programa("ffmpeg"), "-v", "error", "-nostdin", "-y", "-ss", str((m.duracao or 0) * 0.1),
-         "-i", str(entrada), "-map", f"0:{m.video['index']}", "-frames:v", "1",
+         *SEGURO, "-i", str(entrada), "-map", f"0:{m.video['index']}", "-frames:v", "1",
          "-vf", f"scale={lado}:{lado}:force_original_aspect_ratio=decrease", str(parcial)],
         capture_output=True, creationflags=_SEM_JANELA, timeout=60,
     )  # fmt: skip

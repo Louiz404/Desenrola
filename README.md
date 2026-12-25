@@ -40,8 +40,10 @@ cmake --build build --target whisper-cli
 ```
 
 Os modelos vão em `modelos/`:
-[`ggml-large-v3-q5_0.bin`](https://huggingface.co/ggerganov/whisper.cpp) como `whisper-large-v3.bin` e
-[`ggml-silero-v6.2.0.bin`](https://huggingface.co/ggml-org/whisper-vad) como `silero-vad.bin`.
+[`ggml-large-v3-q5_0.bin`](https://huggingface.co/ggerganov/whisper.cpp) como `whisper-large-v3.bin`
+(SHA-256: `d75795ecff3f83b5faa89d1900604ad8c780abd5739fae406de19f23ecd98ad1`) e
+[`ggml-silero-v6.2.0.bin`](https://huggingface.co/ggml-org/whisper-vad) como `silero-vad.bin`
+(SHA-256: `2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987`).
 Documentos viram PDF pelo Word, Excel e PowerPoint instalados. O reconhecimento de texto é o do Windows (idioma Português).
 
 ## Desenvolver
@@ -50,10 +52,21 @@ Documentos viram PDF pelo Word, Excel e PowerPoint instalados. O reconhecimento 
 - Interface com recarga automática: deixe o app aberto e rode `npm run dev` em `web/`
 - Interface: React, Tailwind, [shadcn/ui](https://ui.shadcn.com) em `web/src/components/ui` e
   [Liquid Glass](https://liquidglass.onemorethink.dev) em `web/src/components/liquid-glass`. As telas ficam em
-  `web/src/app`. Não edite os arquivos do Liquid Glass: ajuste por props e classes. Vidro só em controles
+  `web/src/app`: `Inicio` (escolher o que fazer), `Oficina` (a tela de cada ferramenta) e o histórico. Não edite os arquivos do Liquid Glass: ajuste por props e classes. Vidro só em controles
   principais; listas usam os botões do shadcn, para não pesar.
 - PDF e Office rodam em um processo filho (`desenrola/filho.py`): o PyMuPDF não aceita várias threads, e assim dá para
   cancelar a qualquer momento. As funções ficam em `tools/pdf_filho.py` e `tools/office_filho.py`
-- Ferramenta nova: crie o módulo em `desenrola/tools/` e registre em `desenrola/tools/__init__.py`
+- Ferramenta nova: crie o módulo em `desenrola/tools/` e registre em `desenrola/tools/__init__.py`. Na
+  interface, os ajustes vão em `web/src/lib/receitas.ts` e a tela em `web/src/lib/telas.ts`
+- Caminhos de telas e da API são sempre em inglês (`/merge-pdf`, `/api/tasks`)
+
+## Segurança
+
+- O servidor só escuta em `127.0.0.1`. Não o exponha na rede: ele não tem login.
+- Pedidos vindos de outros sites, ou de outro servidor deste computador, são recusados, e a página só carrega o que é dela.
+- O tipo do arquivo é conferido pelo conteúdo: vídeos que são listas para outros arquivos e imagens SVG disfarçadas não abrem.
+- Senhas de PDF saem do banco assim que a tarefa termina.
+- Documentos do Office são abertos pelo próprio Office, sem macros, mas ele ainda pode buscar na internet imagens ou
+  modelos que o documento referencia. Não converta documentos de origem suspeita.
 
 Os originais e resultados ficam em `dados/` até você apagar o lote no app.

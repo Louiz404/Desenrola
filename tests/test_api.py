@@ -8,12 +8,12 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from desenrola.app import criar_app, nome_seguro
+from desenrola.app import RAIZ, criar_app, nome_seguro
 
 
 @pytest.fixture
 def api(tmp_path):
-    with TestClient(criar_app(tmp_path)) as c:
+    with TestClient(criar_app(tmp_path), base_url="http://localhost") as c:
         yield c
 
 
@@ -27,16 +27,16 @@ def enviar(api, *arquivos, nome="a.png", lote=None, opcoes=None, ferramenta="ima
     """Manda um ou mais arquivos e inicia. Devolve a primeira resposta que falhar, ou a do início."""
     envio = uuid.uuid4()
     for i, dados in enumerate(arquivos):
-        r = api.put(f"/api/envios/{envio}/{i}", content=dados, params={"nome": nome}, **kw)
+        r = api.put(f"/api/uploads/{envio}/{i}", content=dados, params={"name": nome}, **kw)
         if r.status_code != 201:
             return r
     corpo = {"ferramenta": ferramenta, "lote": lote or str(uuid.uuid4()), "opcoes": opcoes or {}}
-    return api.post(f"/api/envios/{envio}/iniciar", json=corpo, **kw)
+    return api.post(f"/api/uploads/{envio}/start", json=corpo, **kw)
 
 
 def esperar(api):
     for _ in range(200):
-        ts = api.get("/api/tarefas").json()
+        ts = api.get("/api/tasks").json()
         if all(t["estado"] in ("pronta", "erro", "cancelada") for t in ts):
             return ts
         time.sleep(0.05)
@@ -50,16 +50,16 @@ def test_fluxo_completo(api, tmp_path):
     ts = esperar(api)
     assert [t["estado"] for t in ts] == ["pronta"] * 2
 
-    r = api.get(f"/api/tarefas/{ts[0]['id']}/resultado?baixar=true")
+    r = api.get(f"/api/tasks/{ts[0]['id']}/result?download=true")
     assert Image.open(io.BytesIO(r.content)).format == "WEBP"
     assert "attachment" in r.headers["content-disposition"]
-    assert api.get(f"/api/tarefas/{ts[0]['id']}/previa").status_code == 200
+    assert api.get(f"/api/tasks/{ts[0]['id']}/preview").status_code == 200
 
-    z = zipfile.ZipFile(io.BytesIO(api.get(f"/api/lotes/{lote}/zip").content))
+    z = zipfile.ZipFile(io.BytesIO(api.get(f"/api/batches/{lote}/zip").content))
     assert z.namelist() == ["férias.webp", "férias (2).webp"]
 
-    assert api.delete(f"/api/lotes/{lote}").json() == {"apagadas": 2}
-    assert api.get("/api/tarefas").json() == []
+    assert api.delete(f"/api/batches/{lote}").json() == {"apagadas": 2}
+    assert api.get("/api/tasks").json() == []
     assert list((tmp_path / "arquivos").iterdir()) == []
 
 
@@ -75,6 +75,19 @@ def test_recusas(api):
     assert enviar(api, png(), headers={"Origin": "https://malicioso.com"}).status_code == 403
     assert enviar(api, png(), headers={"Host": "malicioso.com"}).status_code == 400
     assert enviar(api, png(), headers={"Origin": "http://localhost:8420"}).status_code == 201
+    assert enviar(api, iter([png()])).status_code == 411
+    assert api.get("/api/tasks", headers={"Sec-Fetch-Site": "same-site"}).status_code == 403
+
+
+def test_telas_e_protecoes(api):
+    if not (RAIZ / "web/dist").exists():
+        pytest.skip("interface não compilada")
+    for caminho in ("/", "/merge-pdf", "/history"):
+        r = api.get(caminho)
+        assert r.status_code == 200 and '<div id="raiz">' in r.text and r.headers["cache-control"] == "no-cache"
+        assert "script-src 'self'" in r.headers["content-security-policy"]
+    for caminho in ("/api/nada", "/assets/nada.js", "/openapi.json", "/..%2f..%2fpyproject.toml"):
+        assert api.get(caminho).status_code == 404
 
 
 def test_recusa_limpa_o_disco(api, tmp_path):
@@ -98,7 +111,7 @@ def test_junta_varios_na_ordem(api):
     enviar(api, png("red"), png("blue"), png("green"), nome="foto.png", ferramenta="pdf_juntar")
     [t] = esperar(api)
     assert t["nome"] == "foto.png e mais 2" and t["info"]["paginas"] == 3
-    assert api.get(f"/api/tarefas/{t['id']}/previa").status_code == 200
+    assert api.get(f"/api/tasks/{t['id']}/preview").status_code == 200
 
 
 def video_longo(tmp_path):
@@ -114,7 +127,7 @@ def video_longo(tmp_path):
 
 def esperar_progresso(api):
     for _ in range(200):
-        [t] = api.get("/api/tarefas").json()
+        [t] = api.get("/api/tasks").json()
         if t["progresso"]:
             return t
         time.sleep(0.05)
@@ -123,19 +136,19 @@ def esperar_progresso(api):
 
 def test_progresso_cancelamento_e_exclusao(tmp_path):
     dados = video_longo(tmp_path)
-    with TestClient(criar_app(tmp_path / "d")) as api:
+    with TestClient(criar_app(tmp_path / "d"), base_url="http://localhost") as api:
         enviar(api, dados, nome="v.mp4", ferramenta="video")
         t = esperar_progresso(api)
         assert t["estado"] == "rodando" and 0 < t["progresso"] < 1
-        api.post(f"/api/tarefas/{t['id']}/cancelar")
+        api.post(f"/api/tasks/{t['id']}/cancel")
         assert esperar(api)[0]["estado"] == "cancelada"
         assert not list((tmp_path / "d/arquivos" / t["id"]).glob("resultado*"))
-        api.delete(f"/api/lotes/{t['lote']}")
+        api.delete(f"/api/batches/{t['lote']}")
 
         # Apagar enquanto roda também para o FFmpeg e limpa o disco.
         enviar(api, dados, nome="v.mp4", ferramenta="video")
         t = esperar_progresso(api)
-        api.delete(f"/api/lotes/{t['lote']}")
+        api.delete(f"/api/batches/{t['lote']}")
         for _ in range(100):
             if not list((tmp_path / "d/arquivos").iterdir()):
                 break
@@ -145,12 +158,12 @@ def test_progresso_cancelamento_e_exclusao(tmp_path):
         # Fechar no meio não perde a tarefa.
         enviar(api, dados, nome="v.mp4", ferramenta="video", opcoes={"fim": 1})
         enviar(api, dados, nome="v.mp4", ferramenta="video", opcoes={"fim": 1})
-    with TestClient(criar_app(tmp_path / "d")) as api:
+    with TestClient(criar_app(tmp_path / "d"), base_url="http://localhost") as api:
         assert [t["estado"] for t in esperar(api)] == ["pronta"] * 2
 
 
 def test_retoma_fila_apos_reinicio(tmp_path):
-    with TestClient(criar_app(tmp_path)) as c:
+    with TestClient(criar_app(tmp_path), base_url="http://localhost") as c:
         enviar(c, png())
         esperar(c)
     import sqlite3
@@ -159,7 +172,7 @@ def test_retoma_fila_apos_reinicio(tmp_path):
     with db:
         db.execute("UPDATE tarefas SET estado='rodando'")
     db.close()
-    with TestClient(criar_app(tmp_path)) as c:
+    with TestClient(criar_app(tmp_path), base_url="http://localhost") as c:
         assert esperar(c)[0]["estado"] == "pronta"
 
 
@@ -180,5 +193,5 @@ def test_nome_seguro(entrada, saida):
 def test_transcricao_so_existe_quando_pronta(api):
     enviar(api, png())
     [t] = esperar(api)
-    assert api.get(f"/api/tarefas/{t['id']}/transcricao").status_code == 409
-    assert api.get(f"/api/tarefas/{t['id']}/transcricao/pdf").status_code == 422
+    assert api.get(f"/api/tasks/{t['id']}/transcript").status_code == 409
+    assert api.get(f"/api/tasks/{t['id']}/transcript/pdf").status_code == 422

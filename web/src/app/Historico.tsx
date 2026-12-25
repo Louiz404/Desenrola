@@ -62,7 +62,7 @@ export function Lote({ lote, itens, ...acoes }: { lote: string; itens: Tarefa[] 
         )}
         <div className="ml-auto flex items-center gap-1">
           {prontas.length > 1 && (
-            <a href={`/api/lotes/${lote}/zip`} className={cn(buttonVariants({ variant: "secondary" }), "rounded-full")}>
+            <a href={`/api/batches/${lote}/zip`} className={cn(buttonVariants({ variant: "secondary" }), "rounded-full")}>
               <FolderArchive data-icon="inline-start" />
               Baixar todos
             </a>
@@ -95,7 +95,7 @@ function Linha({ t, ver, cancelar, children }: { t: Tarefa; children?: ReactElem
     <Item className="flex-wrap gap-x-4 rounded-2xl border-0 p-2.5 md:flex-nowrap">
       <ItemMedia className="size-14 self-center overflow-hidden rounded-xl bg-muted text-muted-foreground !translate-y-0">
         {pronta && !semPrevia ? (
-          <img src={`/api/tarefas/${t.id}/previa`} alt="" loading="lazy" className={cn("size-full object-cover", /^(pdf|documento)/.test(t.ferramenta) && "rounded-[inherit] border object-top", t.ferramenta === "fundo" && "object-contain")} onError={() => setSemPrevia(true)} />
+          <img src={`/api/tasks/${t.id}/preview`} alt="" loading="lazy" className={cn("size-full object-cover", /^(pdf|documento)/.test(t.ferramenta) && "rounded-[inherit] border object-top", t.ferramenta === "fundo" && "object-contain")} onError={() => setSemPrevia(true)} />
         ) : (
           <Icone className="size-5" strokeWidth={1.75} />
         )}
@@ -119,7 +119,7 @@ function Linha({ t, ver, cancelar, children }: { t: Tarefa; children?: ReactElem
               </Dica>
             )}
             <a
-              href={`/api/tarefas/${t.id}/resultado?baixar=true`}
+              href={`/api/tasks/${t.id}/result?download=true`}
               aria-label={`Baixar ${t.saida_nome}`}
               className={cn(buttonVariants({ variant: "secondary" }), "rounded-full")}
             >

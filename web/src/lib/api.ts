@@ -55,10 +55,10 @@ async function pedir<T>(url: string, init?: RequestInit): Promise<T> {
   return JSON.parse(texto);
 }
 
-export const listarFerramentas = () => pedir<Ferramenta[]>("/api/ferramentas");
-export const listarTarefas = () => pedir<Tarefa[]>("/api/tarefas");
-export const apagarLote = (lote: string) => pedir(`/api/lotes/${lote}`, { method: "DELETE" });
-export const cancelar = (id: string) => pedir(`/api/tarefas/${id}/cancelar`, { method: "POST" });
+export const listarFerramentas = () => pedir<Ferramenta[]>("/api/tools");
+export const listarTarefas = () => pedir<Tarefa[]>("/api/tasks");
+export const apagarLote = (lote: string) => pedir(`/api/batches/${lote}`, { method: "DELETE" });
+export const cancelar = (id: string) => pedir(`/api/tasks/${id}/cancel`, { method: "POST" });
 
 /** XHR em vez de fetch: é o que informa o progresso do envio, útil em vídeos grandes. */
 function mandar(url: string, arquivo: File, enviados: (bytes: number) => void): Promise<void> {
@@ -76,16 +76,16 @@ function mandar(url: string, arquivo: File, enviados: (bytes: number) => void): 
 export async function enviar(
   arquivos: File[], ferramenta: IdFerramenta, lote: string, opcoes: Opcoes, enviados: (bytes: number) => void,
 ): Promise<void> {
-  const envio = `/api/envios/${crypto.randomUUID()}`;
+  const envio = `/api/uploads/${crypto.randomUUID()}`;
   try {
     let antes = 0;
     for (const [i, arquivo] of arquivos.entries()) {
-      await mandar(`${envio}/${i}?${new URLSearchParams({ nome: arquivo.name })}`, arquivo, (n) =>
+      await mandar(`${envio}/${i}?${new URLSearchParams({ name: arquivo.name })}`, arquivo, (n) =>
         enviados(antes + Math.min(n, arquivo.size)),
       );
       antes += arquivo.size;
     }
-    await pedir(`${envio}/iniciar`, {
+    await pedir(`${envio}/start`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ferramenta, lote, opcoes }),
@@ -122,4 +122,4 @@ export const mensagem = (e: unknown) => (e instanceof Error ? e.message : String
 
 export type Frase = { de: number; ate: number; texto: string };
 export type Transcricao = { idioma: string; paragrafos: Frase[][] };
-export const lerTranscricao = (id: string) => pedir(`/api/tarefas/${id}/transcricao`) as Promise<Transcricao>;
+export const lerTranscricao = (id: string) => pedir(`/api/tasks/${id}/transcript`) as Promise<Transcricao>;

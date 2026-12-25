@@ -14,6 +14,8 @@ from ..contexto import Contexto
 
 # Cada tarefa é única; guardar operações em cache só gastaria memória.
 pyvips.cache_set_max(0)
+# O conteúdo manda, não a extensão: um SVG chamado foto.png não pode chegar a um leitor frágil.
+pyvips.voperation.block_untrusted_set(True)
 
 EXTENSOES = {
     ".jpg", ".jpeg", ".jfif", ".png", ".webp", ".avif", ".gif",

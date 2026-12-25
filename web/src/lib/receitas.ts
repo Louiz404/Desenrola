@@ -1,7 +1,3 @@
-import {
-  AudioLines, FileDown, FileStack, FileText, Film, ImageDown, ImagePlay, Images, LayoutGrid, LockKeyhole, type LucideIcon,
-  ScanText, Scissors, SquareDashed, TextQuote,
-} from "lucide-react";
 import type { IdFerramenta, Opcoes, Tarefa, Tipo } from "./api";
 
 export type Valor = string | number | boolean | null;
@@ -222,7 +218,7 @@ export const RECEITAS: Record<IdFerramenta, Receita> = {
         itens: [[1, "1 página"], [2, "2 páginas"], [5, "5 páginas"], [10, "10 páginas"], [50, "50 páginas"]],
       },
     ],
-    texto: "Os pedaços saem em um ZIP. Para tirar só algumas páginas, use Organizar páginas.",
+    texto: "Os pedaços saem em um ZIP. Para tirar só algumas páginas, use a ferramenta Organizar páginas.",
   },
   pdf_imagens: {
     padrao: { formato: "jpg", dpi: 150 },
@@ -262,37 +258,6 @@ export const RECEITAS: Record<IdFerramenta, Receita> = {
   },
 };
 
-export type Acao = { value: IdFerramenta; label: string; icone: LucideIcon };
-
-export const ACOES: Record<Tipo, readonly Acao[]> = {
-  imagem: [
-    { value: "imagem", label: "Comprimir", icone: ImageDown },
-    { value: "fundo", label: "Remover fundo", icone: SquareDashed },
-    { value: "pdf_juntar", label: "Virar PDF", icone: FileStack },
-  ],
-  video: [
-    { value: "video", label: "Converter", icone: Film },
-    { value: "audio", label: "Extrair áudio", icone: AudioLines },
-    { value: "gif", label: "Criar GIF", icone: ImagePlay },
-    { value: "transcrever", label: "Transcrever", icone: TextQuote },
-  ],
-  audio: [
-    { value: "audio", label: "Converter", icone: AudioLines },
-    { value: "transcrever", label: "Transcrever", icone: TextQuote },
-  ],
-  pdf: [
-    { value: "pdf_comprimir", label: "Comprimir", icone: FileDown },
-    { value: "pdf_juntar", label: "Juntar", icone: FileStack },
-    { value: "pdf_organizar", label: "Organizar páginas", icone: LayoutGrid },
-    { value: "pdf_dividir", label: "Dividir", icone: Scissors },
-    { value: "pdf_word", label: "Virar Word", icone: FileText },
-    { value: "pdf_imagens", label: "Virar imagens", icone: Images },
-    { value: "pdf_ocr", label: "Reconhecer texto", icone: ScanText },
-    { value: "pdf_senha", label: "Senha", icone: LockKeyhole },
-  ],
-  documento: [{ value: "documento", label: "Virar PDF", icone: FileText }],
-};
-
 export const NOMES: Record<Tipo, [string, string]> = {
   imagem: ["imagem", "imagens"],
   video: ["vídeo", "vídeos"],
@@ -300,6 +265,12 @@ export const NOMES: Record<Tipo, [string, string]> = {
   pdf: ["PDF", "PDFs"],
   documento: ["documento", "documentos"],
 };
+
+/** "3 imagens", ou "3 arquivos" quando há tipos misturados. */
+export function contar(itens: { tipo: Tipo }[]): string {
+  const [um, varios] = itens.every((i) => i.tipo === itens[0].tipo) ? NOMES[itens[0].tipo] : ["arquivo", "arquivos"];
+  return `${itens.length} ${itens.length === 1 ? um : varios}`;
+}
 
 export const COR: Record<Tipo, string> = {
   imagem: "var(--imagem)",

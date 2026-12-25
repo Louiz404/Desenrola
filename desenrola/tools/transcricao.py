@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Literal
 
 from ..contexto import Contexto, ErroTarefa
-from .ffmpeg import _DISCRETO, ErroFFmpeg, _programa, rodar
+from .ffmpeg import _DISCRETO, SEGURO, ErroFFmpeg, _programa, rodar
 from .midia import Trecho, _abrir, _corte
 
 log = logging.getLogger("desenrola")
@@ -59,7 +59,7 @@ def transcrever(entrada: Path, pasta: Path, bruto: dict, ctx: Contexto) -> dict:
         temp = Path(t)
         try:
             rodar(
-                [*antes, "-i", str(entrada), *depois, "-map", f"0:{m.audios[0]['index']}", "-ac", "1", "-ar", "16000",
+                [*antes, *SEGURO, "-i", str(entrada), *depois, "-map", f"0:{m.audios[0]['index']}", "-ac", "1", "-ar", "16000",
                  "-c:a", "pcm_s16le", str(temp / "audio.wav")],
                 ctx, duracao, lambda f: ctx.progresso(f * 0.05),
             )  # fmt: skip

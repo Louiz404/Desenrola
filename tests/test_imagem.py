@@ -2,6 +2,7 @@ import io
 import random
 
 import pytest
+import pyvips
 from PIL import Image, ImageFilter
 
 from desenrola.tools.imagem import limpar_metadados, processar
@@ -133,3 +134,10 @@ def test_animacao_para_formato_parado_avisa(tmp_path):
 def test_cmyk(tmp_path):
     _, _, im, _ = rodar(tmp_path, foto(modo="CMYK"), "a.jpg", quality=96)
     assert im.mode == "RGB"
+
+
+def test_svg_disfarcado_e_recusado(tmp_path):
+    e = tmp_path / "a.png"
+    e.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><rect width="9" height="9"/></svg>')
+    with pytest.raises(pyvips.Error):
+        processar(e, tmp_path, {})

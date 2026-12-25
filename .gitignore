@@ -38,6 +38,7 @@ __pycache__/
 node_modules/
 web/dist/
 web/public/pdfjs/
+*.tsbuildinfo
 
 # Registros, temporários e configurações pessoais
 *.log
