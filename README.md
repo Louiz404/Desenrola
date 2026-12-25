@@ -70,3 +70,8 @@ Documentos viram PDF pelo Word, Excel e PowerPoint instalados. O reconhecimento 
   modelos que o documento referencia. Não converta documentos de origem suspeita.
 
 Os originais e resultados ficam em `dados/` até você apagar o lote no app.
+
+## Licença
+
+[AGPL-3.0](LICENSE): dá para usar, estudar e modificar, e quem distribuir ou publicar uma versão modificada precisa abrir o
+código dela. O código de terceiros incluído aqui está em [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
