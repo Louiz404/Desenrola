@@ -54,6 +54,7 @@ export function Preparar(p: {
 
   function mudar(chave: string, valor: Valor) {
     const novas = { ...opcoes, [chave]: valor };
+    if (novas.fundo === "transparente" && novas.formato === "jpg") novas.formato = "png"; // JPG não tem transparência
     setTodas({ ...todas, [ferramenta]: novas });
     localStorage.setItem(`desenrola.${ferramenta}`, JSON.stringify(novas));
   }

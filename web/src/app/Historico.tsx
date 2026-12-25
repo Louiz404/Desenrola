@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/item";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { relogio, type Tarefa, tamanho } from "@/lib/api";
-import { comparavel, tipoDaTarefa } from "@/lib/receitas";
+import { comparavel, sobrepoe, tipoDaTarefa } from "@/lib/receitas";
 import { cn } from "@/lib/utils";
 import { Fita } from "./Fita";
 
@@ -18,10 +18,10 @@ const ICONE = { imagem: ImageIcon, video: Film, audio: AudioLines, pdf: FileText
 
 /** Como abrir o resultado aqui mesmo, ou null quando só dá para baixar (ZIP, Word). */
 function visao(t: Tarefa) {
-  if (t.ferramenta === "imagem") return { texto: "Comparar antes e depois", Icone: SquareSplitHorizontal };
+  if (sobrepoe(t)) return { texto: "Comparar antes e depois", Icone: SquareSplitHorizontal };
   if (t.ferramenta === "video") return { texto: "Assistir", Icone: Play };
   if (t.ferramenta === "audio") return { texto: "Ouvir", Icone: Play };
-  return /\.(gif|pdf|jpg|png)$/.test(t.saida_nome ?? "") ? { texto: "Ver", Icone: Eye } : null;
+  return /\.(gif|pdf|jpg|png|webp)$/.test(t.saida_nome ?? "") ? { texto: "Ver", Icone: Eye } : null;
 }
 
 export function Lote({ lote, itens, ...acoes }: { lote: string; itens: Tarefa[] } & Acoes) {
@@ -94,7 +94,7 @@ function Linha({ t, ver, cancelar, children }: { t: Tarefa; children?: ReactElem
     <Item className="flex-wrap gap-x-4 rounded-2xl border-0 p-2.5 md:flex-nowrap">
       <ItemMedia className="size-14 self-center overflow-hidden rounded-xl bg-muted text-muted-foreground !translate-y-0">
         {pronta && !semPrevia ? (
-          <img src={`/api/tarefas/${t.id}/previa`} alt="" loading="lazy" className={cn("size-full object-cover", /^(pdf|documento)/.test(t.ferramenta) && "rounded-[inherit] border object-top")} onError={() => setSemPrevia(true)} />
+          <img src={`/api/tarefas/${t.id}/previa`} alt="" loading="lazy" className={cn("size-full object-cover", /^(pdf|documento)/.test(t.ferramenta) && "rounded-[inherit] border object-top", t.ferramenta === "fundo" && "object-contain")} onError={() => setSemPrevia(true)} />
         ) : (
           <Icone className="size-5" strokeWidth={1.75} />
         )}

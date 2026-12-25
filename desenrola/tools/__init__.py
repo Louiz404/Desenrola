@@ -9,7 +9,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from ..contexto import Contexto
-from . import ffmpeg, imagem, midia, pdf
+from . import ffmpeg, fundo, imagem, midia, pdf
 
 
 @dataclass(frozen=True)
@@ -42,6 +42,8 @@ FERRAMENTAS = {
                    midia.converter_audio, ffmpeg.miniatura),
         Ferramenta("gif", "Criar GIF", _VIDEO, midia.OpcoesGif,
                    midia.criar_gif, ffmpeg.miniatura, "pesada"),
+        Ferramenta("fundo", "Remover fundo", frozenset(imagem.EXTENSOES), fundo.Opcoes, fundo.remover,
+                   imagem.previa, "pesada"),
         Ferramenta("pdf_comprimir", "Comprimir PDF", _PDF, pdf.OpcoesComprimir, pdf.comprimir, pdf.previa),
         Ferramenta("pdf_juntar", "Juntar em um PDF", _PDF | frozenset(imagem.EXTENSOES), pdf.OpcoesJuntar,
                    pdf.juntar, pdf.previa, varios=True),

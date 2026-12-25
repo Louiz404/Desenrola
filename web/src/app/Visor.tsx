@@ -5,16 +5,20 @@ import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { type Tarefa, tamanho } from "@/lib/api";
+import { sobrepoe } from "@/lib/receitas";
 import { cn } from "@/lib/utils";
 
 const NAVEGADOR_ABRE = /\.(jpe?g|jfif|png|webp|avif|gif)$/i;
+
+const XADREZ =
+  "bg-[repeating-conic-gradient(#b9bec8_0_25%,#cdd1d9_0_50%)] bg-size-[24px_24px] dark:bg-[repeating-conic-gradient(#23262e_0_25%,#2c3039_0_50%)]";
 
 /** Tela cheia para comparar imagens, assistir vídeos e ouvir áudios prontos. */
 export function Visor({ tarefa: t, fechar }: { tarefa: Tarefa; fechar: () => void }) {
   const [real, setReal] = useState("ajustar");
   const [falhou, setFalhou] = useState(false);
   const base = `/api/tarefas/${t.id}`;
-  const imagem = t.ferramenta === "imagem";
+  const imagem = sobrepoe(t);
   const ext = t.saida_nome!.split(".").pop()!;
   return (
     <Dialog open onOpenChange={(aberto) => !aberto && fechar()}>
@@ -32,8 +36,8 @@ export function Visor({ tarefa: t, fechar }: { tarefa: Tarefa; fechar: () => voi
               O navegador não toca este formato. Baixe e abra no seu player.
             </p>
           ) : (
-            <div className="grid h-full place-items-center bg-black">
-              {["gif", "jpg", "png"].includes(ext) ? (
+            <div className={cn("grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center", t.ferramenta === "fundo" ? XADREZ : "bg-black")}>
+              {["gif", "jpg", "png", "webp"].includes(ext) ? (
                 <img src={`${base}/resultado`} alt={t.saida_nome!} className="max-h-full max-w-full" />
               ) : (
                 <video
@@ -85,7 +89,7 @@ function Comparador({ t, real }: { t: Tarefa; real: boolean }) {
   const original = NAVEGADOR_ABRE.test(t.nome) ? `${base}/original` : `${base}/previa?tamanho=2400`;
   const medida = real ? "max-w-none" : "max-h-[calc(92dvh-4.5rem)] max-w-full";
   return (
-    <div className="flex size-full overflow-auto bg-[repeating-conic-gradient(#b9bec8_0_25%,#cdd1d9_0_50%)] bg-size-[24px_24px] dark:bg-[repeating-conic-gradient(#23262e_0_25%,#2c3039_0_50%)]">
+    <div className={cn("flex size-full overflow-auto", XADREZ)}>
       <div className={cn("relative m-auto shrink-0", !real && "max-w-full")}>
         <img src={`${base}/resultado`} alt="Depois" className={cn("block", medida)} />
         <img

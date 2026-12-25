@@ -1,6 +1,6 @@
 export type Tipo = "imagem" | "video" | "audio" | "pdf" | "documento";
 export type IdFerramenta =
-  | "imagem" | "video" | "audio" | "gif" | "documento"
+  | "imagem" | "video" | "audio" | "gif" | "fundo" | "documento"
   | `pdf_${"comprimir" | "juntar" | "organizar" | "dividir" | "imagens" | "word" | "ocr" | "senha"}`;
 export type Pagina = { n: number; giro: 0 | 90 | 180 | 270 };
 export type Opcoes = Record<string, string | number | boolean | null | Pagina[]>;
@@ -9,6 +9,7 @@ export type Tarefa = {
   id: string;
   lote: string;
   ferramenta: IdFerramenta;
+  opcoes: Opcoes;
   nome: string;
   tamanho: number;
   estado: "fila" | "rodando" | "pronta" | "erro" | "cancelada";

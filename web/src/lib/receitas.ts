@@ -1,6 +1,6 @@
 import {
   AudioLines, FileDown, FileStack, FileText, Film, ImageDown, ImagePlay, Images, LayoutGrid, LockKeyhole, type LucideIcon,
-  ScanText, Scissors,
+  ScanText, Scissors, SquareDashed,
 } from "lucide-react";
 import type { IdFerramenta, Opcoes, Tarefa, Tipo } from "./api";
 
@@ -133,6 +133,26 @@ export const RECEITAS: Record<IdFerramenta, Receita> = {
       },
     ],
   },
+  fundo: {
+    padrao: { fundo: "transparente", formato: "png", aparar: false },
+    corte: false,
+    chave: { id: "aparar", rotulo: "Cortar as sobras", detalhe: "A imagem fica do tamanho do objeto" },
+    campos: [
+      {
+        chave: "fundo", titulo: "Novo fundo",
+        itens: [["transparente", "Transparente"], ["branco", "Branco"], ["preto", "Preto"], ["desfocado", "Desfocado", "O fundo original, fora de foco."]],
+      },
+      {
+        chave: "formato", titulo: "Formato", mostrar: (o) => o.fundo === "transparente",
+        itens: [["png", "PNG", "Sem perda, abre em qualquer lugar."], ["webp", "WebP", "Bem menor, ideal para sites."]],
+      },
+      {
+        chave: "formato", titulo: "Formato", mostrar: (o) => o.fundo !== "transparente",
+        itens: [["png", "PNG", "Sem perda."], ["webp", "WebP", "O menor, ideal para sites."], ["jpg", "JPG", "Menor que o PNG e abre em qualquer lugar."]],
+      },
+    ],
+    texto: "A primeira imagem demora um pouco mais, enquanto o modelo é carregado.",
+  },
   pdf_comprimir: {
     padrao: { nivel: "equilibrada" },
     corte: false,
@@ -221,7 +241,8 @@ export type Acao = { value: IdFerramenta; label: string; icone: LucideIcon };
 
 export const ACOES: Record<Tipo, readonly Acao[]> = {
   imagem: [
-    { value: "imagem", label: "Comprimir ou converter", icone: ImageDown },
+    { value: "imagem", label: "Comprimir", icone: ImageDown },
+    { value: "fundo", label: "Remover fundo", icone: SquareDashed },
     { value: "pdf_juntar", label: "Virar PDF", icone: FileStack },
   ],
   video: [
@@ -276,9 +297,12 @@ const EXT_AUDIO = /\.(mp3|m4[ab]|aac|wav|flac|ogg|opus|wma|aiff?)$/i;
 export function tipoDaTarefa(t: Tarefa): Tipo {
   if (t.ferramenta === "documento") return "documento";
   if (t.ferramenta.startsWith("pdf_")) return "pdf";
-  if (t.ferramenta === "imagem") return "imagem";
+  if (t.ferramenta === "imagem" || t.ferramenta === "fundo") return "imagem";
   return EXT_AUDIO.test(t.nome) ? "audio" : "video";
 }
+
+/** Antes e depois lado a lado: só quando os dois têm o mesmo enquadramento. */
+export const sobrepoe = (t: Tarefa) => t.ferramenta === "imagem" || (t.ferramenta === "fundo" && !t.opcoes.aparar);
 
 /** Só faz sentido comparar o peso quando entra e sai a mesma coisa: vídeo e o MP3 dele, não. */
 export const comparavel = (t: Tarefa) =>

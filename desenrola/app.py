@@ -177,8 +177,8 @@ def criar_app(dados: Path = RAIZ / "dados") -> FastAPI:
             raise HTTPException(400, "Tamanho inválido")
         saida = fila.pasta(id) / f"previa{tamanho}.webp"
         if not saida.exists():
-            # Quando o resultado é um PDF, a capa dele diz mais que a do original.
-            pronto = t["saida"] and t["saida"].endswith(".pdf")
+            # Em PDF e em recorte, a miniatura do resultado diz mais que a do original.
+            pronto = t["saida"] and (t["saida"].endswith(".pdf") or (t["ferramenta"] == "fundo" and tamanho == 160))
             origem = fila.pasta(id) / t["saida"] if pronto else fila.pasta(id) / "entrada" / t["entrada"]
             try:
                 FERRAMENTAS[t["ferramenta"]].previa(origem, saida, tamanho)
