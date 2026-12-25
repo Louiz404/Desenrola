@@ -101,14 +101,14 @@ class Fila:
         try:
             r = FERRAMENTAS[t["ferramenta"]].executar(pasta / "entrada" / t["entrada"], pasta, opcoes, ctx)
             self._sql(
-                "UPDATE tarefas SET estado='pronta', saida=?, saida_nome=?, saida_tamanho=?, info=? WHERE id=?",
+                "UPDATE tarefas SET estado='pronta', opcoes=json_remove(opcoes, '$.senha'), saida=?, saida_nome=?, saida_tamanho=?, info=? WHERE id=?",
                 (r["arquivo"], r["nome"], (pasta / r["arquivo"]).stat().st_size, json.dumps(r["info"]), id),
             )
         except Cancelada:
             self._descartar_saida(pasta)
             if self._fechando:  # continua "rodando" no banco e recomeça na próxima abertura
                 return
-            self._sql("UPDATE tarefas SET estado='cancelada' WHERE id=?", (id,))
+            self._sql("UPDATE tarefas SET estado='cancelada', opcoes=json_remove(opcoes, '$.senha') WHERE id=?", (id,))
         except Exception as e:
             self._descartar_saida(pasta)
             if isinstance(e, ErroTarefa):
@@ -116,8 +116,7 @@ class Fila:
             else:
                 log.exception("Tarefa %s falhou", id)
                 erro = "Não deu para processar. O arquivo pode estar corrompido."
-            self._sql("UPDATE tarefas SET estado='erro', erro=? WHERE id=?", (erro, id))
-        self._sql("UPDATE tarefas SET opcoes=json_remove(opcoes, '$.senha') WHERE id=?", (id,))
+            self._sql("UPDATE tarefas SET estado='erro', opcoes=json_remove(opcoes, '$.senha'), erro=? WHERE id=?", (erro, id))
         if self.obter(id) is None:  # apagada enquanto rodava
             shutil.rmtree(pasta, ignore_errors=True)
 

@@ -12,6 +12,7 @@ dependencies = [
   "pymupdf>=2.3",
   "numpy>=2.5",
   "opencv-python-headless>=5.1",
+  "onnx>=1.20",
   "onnxruntime-directml>=1.24; sys_platform == 'win32'",
   "pdf2docx>=0.5.13",
   "pywin32>=312; sys_platform == 'win32'",

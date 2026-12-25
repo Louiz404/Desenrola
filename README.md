@@ -19,7 +19,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --group dev fastapi uvicorn "pyvips[binary]" pillow pillow-heif pymupdf pdf2docx pywin32 winrt-runtime winrt-Windows.Foundation winrt-Windows.Foundation.Collections winrt-Windows.Globalization winrt-Windows.Graphics.Imaging winrt-Windows.Media.Ocr winrt-Windows.Storage.Streams
 # O pymupdf traz o onnxruntime comum, que ocupa a mesma pasta da versão que usa a placa de vídeo
 .\.venv\Scripts\python.exe -m pip uninstall -y onnxruntime
-.\.venv\Scripts\python.exe -m pip install onnxruntime-directml
+.\.venv\Scripts\python.exe -m pip install onnxruntime-directml onnx
 cd web; npm install; npm run build
 ```
 
@@ -28,6 +28,8 @@ AV1 usa a placa AMD (`av1_amf`); sem ela, o app usa a CPU.
 Remover fundo usa o BiRefNet (MIT, 490 MB): baixe
 [`onnx/model_fp16.onnx`](https://huggingface.co/onnx-community/BiRefNet-ONNX/resolve/534d3c82d3bb8b2f0867db6dfbc3a525b8e42f67/onnx/model_fp16.onnx)
 e salve como `modelos/birefnet.onnx`. SHA-256: `3654c741eb80bd926ada8fed1713b506ccf8d30eb1f6487e87eb9f234f33df09`.
+Depois rode `.\.venv\Scripts\python.exe -m desenrola.tools.otimizar_fundo`: gera `modelos/birefnet-leve.onnx`, que faz
+o mesmo recorte 5x mais rápido e com menos memória de vídeo. Sem ele, o app usa o original.
 Documentos viram PDF pelo Word, Excel e PowerPoint instalados. O reconhecimento de texto é o do Windows (idioma Português).
 
 ## Desenvolver

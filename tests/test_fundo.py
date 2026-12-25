@@ -9,7 +9,7 @@ from PIL import Image
 from desenrola.contexto import Cancelada, Contexto, ErroTarefa
 from desenrola.tools import fundo
 
-pytestmark = pytest.mark.skipif(not fundo.MODELO.exists(), reason="modelo não baixado")
+pytestmark = pytest.mark.skipif(not fundo._modelo().exists(), reason="modelo não baixado")
 
 
 @pytest.fixture(scope="module", autouse=True)

@@ -1,4 +1,4 @@
-"""Processo que remove fundos com o BiRefNet. Fica aberto entre uma imagem e outra: carregar leva ~9 s.
+"""Processo que remove fundos com o BiRefNet. Fica aberto entre uma imagem e outra: carregar leva ~5 s.
 
 Uma linha JSON por pedido no stdin, uma ou mais mensagens JSON por linha no stdout. Termina quando o stdin fecha.
 """
@@ -32,7 +32,7 @@ class Modelo:
         op.log_severity_level = 3
         if placa:
             op.enable_mem_pattern = False
-            # Fundido num bloco só, o grafo pede ~10,5 GB de vídeo e transborda para a RAM: 13 s em vez de 2.
+            # Fundido num bloco só, o grafo pede mais memória de vídeo e transborda para a RAM.
             op.add_session_config_entry("ep.dml.disable_graph_fusion", "1")
         else:
             op.intra_op_num_threads = 10
@@ -77,15 +77,18 @@ def _descontaminar(rgb: np.ndarray, alfa: np.ndarray) -> np.ndarray:
 
     saida = rgb.copy()
     mapa_x = (np.arange(w, dtype=np.float32) + 0.5) * menor[0] / w - 0.5
-    for y in range(0, h, 512):  # em faixas, para fotos de 50 MP caberem na memória
-        fim = min(h, y + 512)
-        mapa_y = (np.arange(y, fim, dtype=np.float32) + 0.5) * menor[1] / h - 0.5
-        mx, my = np.meshgrid(mapa_x, mapa_y)
+    # Em blocos: poupa memória em fotos de 50 MP e pula onde não há borda para limpar.
+    for y, x in ((y, x) for y in range(0, h, 256) for x in range(0, w, 256)):
+        bloco = np.s_[y : min(h, y + 256), x : min(w, x + 256)]
+        aa = alfa[bloco][..., None]
+        if not ((aa > 0) & (aa <= 0.995)).any():
+            continue
+        mapa_y = (np.arange(y, bloco[0].stop, dtype=np.float32) + 0.5) * menor[1] / h - 0.5
+        mx, my = np.meshgrid(mapa_x[bloco[1]], mapa_y)
         ff = cv2.remap(f, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         bb = cv2.remap(b, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        aa = alfa[y:fim, :, None]
-        limpa = np.clip(ff + aa * (rgb[y:fim] - aa * ff - (1 - aa) * bb), 0, 255)
-        saida[y:fim] = np.where(aa > 0.995, rgb[y:fim], np.rint(limpa).astype(np.uint8))
+        limpa = np.clip(ff + aa * (rgb[bloco] - aa * ff - (1 - aa) * bb), 0, 255)
+        saida[bloco] = np.where(aa > 0.995, rgb[bloco], np.rint(limpa).astype(np.uint8))
     return saida
 
 
