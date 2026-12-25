@@ -88,7 +88,7 @@ Por dentro: [libvips](https://www.libvips.org), [FFmpeg](https://ffmpeg.org), [P
   <img src="docs/images/installer-light.webp" alt="Primeira tela do instalador, com as fitas coloridas do Desenrola" width="420" align="right">
 </picture>
 
-1. Baixe o `Desenrola-Setup` na [página da versão mais recente](https://github.com/Louiz404/Desenrola/releases/latest) (241 MB).
+1. Baixe o `Desenrola-Setup` na [página da versão mais recente](https://github.com/Louiz404/Desenrola/releases/latest) (242 MB).
 2. Abra e clique em Continuar. Não pede senha de administrador.
 3. O Desenrola abre em uma janela própria e fica no menu Iniciar.
 
@@ -104,7 +104,7 @@ para usar tudo nesse meio-tempo.
 
 ## Requisitos
 
-| | |
+| Item | O que precisa |
 | :-- | :-- |
 | **Windows** | Windows 11 de 64 bits |
 | **Processador** | Intel Core de 5ª geração ou AMD Ryzen, ou mais novos |
@@ -116,7 +116,7 @@ para usar tudo nesse meio-tempo.
 
 ### Onde foi testado
 
-| Computador de teste | |
+| Peça | Computador de teste |
 | :-- | :-- |
 | Sistema | Windows 11 Pro 24H2 (compilação 26100), tema escuro |
 | Processador e memória | Intel Xeon E5-2680 v4, 16 GB |
