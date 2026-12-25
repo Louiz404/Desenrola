@@ -53,7 +53,7 @@ import {
   TEMPO_CSS,
   clamp,
   cohesionSoftness,
-  getGlassEngine,
+  getGlassEngine, useGlassTurn,
   lerp,
   mixRgb,
   rgbCss,
@@ -614,6 +614,8 @@ export function GlassLayer({
     lastPulse.current = pulse
     pulseRef.current?.()
   }, [pulse])
+
+  const turn = useGlassTurn()
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -1496,7 +1498,7 @@ export function GlassLayer({
       nodRef.current = null
       unlit()
     }
-  }, [material, backdrop, live, roomX, roomY, fixedWidth, except, trigger, disabled, swell, flash, pull])
+  }, [material, backdrop, live, roomX, roomY, fixedWidth, except, trigger, disabled, swell, flash, pull, turn])
 
   return (
     <>

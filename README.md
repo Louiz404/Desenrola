@@ -69,14 +69,11 @@ Imagens, vídeo, áudio e PDF num app só, que roda inteiro no seu computador.
 
 ## Ferramentas
 
-| Imagens | Vídeo e áudio | PDF e documentos |
-| :-- | :-- | :-- |
-| Comprimir e converter (JPG, PNG, WebP, AVIF) | Converter, cortar e diminuir vídeo | Juntar, dividir e organizar páginas |
-| Remover ou trocar o fundo | Vídeo para GIF | Comprimir |
-| Imagens para PDF | Extrair e converter áudio | PDF para Word ou imagens |
-| | Transcrever, legendar e traduzir para inglês | Word, Excel e PowerPoint para PDF |
-| | | Reconhecer texto em digitalizações |
-| | | Pôr e tirar senha |
+| Tipo | O que dá para fazer |
+| :-- | :-- |
+| **Imagens** | Comprimir e converter (JPG, PNG, WebP, AVIF)<br>Remover ou trocar o fundo<br>Juntar imagens em um PDF |
+| **Vídeo e áudio** | Converter, cortar e diminuir vídeo<br>Transformar vídeo em GIF<br>Extrair e converter áudio<br>Transcrever, legendar e traduzir para inglês |
+| **PDF e documentos** | Juntar, dividir e organizar páginas<br>Comprimir PDF<br>Transformar PDF em Word ou imagens<br>Transformar Word, Excel e PowerPoint em PDF<br>Reconhecer texto em digitalizações<br>Pôr e tirar senha |
 
 Por dentro: [libvips](https://www.libvips.org), [FFmpeg](https://ffmpeg.org), [PyMuPDF](https://pymupdf.readthedocs.io),
 [BiRefNet](https://github.com/ZhengPeng7/BiRefNet) e [whisper.cpp](https://github.com/ggml-org/whisper.cpp), com
@@ -152,9 +149,8 @@ Os modelos vão em `modelos/`:
 
 Dois cliques em `Desenrola.bat`. Ele abre em http://localhost:8420.
 
-> [!NOTE]
-> Na primeira vez, a página pode congelar por cerca de 30 segundos enquanto o navegador prepara o efeito de vidro. Depois
-> disso ela abre na hora.
+Na primeira vez, os botões aparecem mais simples por cerca de 30 segundos, enquanto o navegador prepara o efeito de vidro.
+Dá para usar tudo nesse meio-tempo.
 
 Documento para PDF usa o Word, o Excel e o PowerPoint instalados. Reconhecer texto usa o do próprio Windows, com o idioma
 Português. Os originais e resultados ficam em `dados/` até você apagar no histórico.
@@ -165,8 +161,9 @@ Português. Os originais e resultados ficam em `dados/` até você apagar no his
 - Interface com recarga automática: deixe o app aberto e rode `npm run dev` em `web/`
 - Interface: React, Tailwind, [shadcn/ui](https://ui.shadcn.com) em `web/src/components/ui` e
   [Liquid Glass](https://liquidglass.onemorethink.dev) em `web/src/components/liquid-glass`. As telas ficam em
-  `web/src/app`: `Inicio` (escolher o que fazer), `Oficina` (a tela de cada ferramenta) e o histórico. Não edite os arquivos do Liquid
-  Glass: ajuste por props e classes. Vidro só em controles principais; listas usam os botões do shadcn, para não pesar
+  `web/src/app`: `Inicio` (escolher o que fazer), `Oficina` (a tela de cada ferramenta) e o histórico. Ajuste o Liquid Glass por props
+  e classes. A única mudança nos arquivos dele é o preparo em segundo plano (`startEngine` em `engine.ts`): se atualizar o
+  kit, refaça. Vidro só em controles principais; listas usam os botões do shadcn, para não pesar
 - PDF e Office rodam em um processo filho (`desenrola/filho.py`): o PyMuPDF não aceita várias threads, e assim dá para
   cancelar a qualquer momento. As funções ficam em `tools/pdf_filho.py` e `tools/office_filho.py`
 - Ferramenta nova: crie o módulo em `desenrola/tools/` e registre em `desenrola/tools/__init__.py`. Na

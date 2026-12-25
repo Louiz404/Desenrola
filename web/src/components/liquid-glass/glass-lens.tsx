@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import { drawAround, drawDom, textBehind } from './dom-snapshot'
 import { GlassStyles } from './glass-layer'
 import { faceOf, useGlassSurface, type GlassSurface } from './glass-surface'
-import { SPRINGS, clamp, getGlassEngine, lerp, rgbCss, stepSpring, surfaceColorOf, type GlassView, type Rgb, type Spring } from './engine'
+import { SPRINGS, clamp, getGlassEngine, useGlassTurn, lerp, rgbCss, stepSpring, surfaceColorOf, type GlassView, type Rgb, type Spring } from './engine'
 
 /** One option is designed 80 units tall; the optics are scaled to the slider's 120-unit lens. */
 const OPTION_UNITS = 80
@@ -144,6 +144,7 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
   const frosted = glass === 'frosted'
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const syncRef = useRef<((slide: boolean) => void) | null>(null)
+  const turn = useGlassTurn()
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -681,7 +682,6 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
     })
     ro.observe(root)
     engine.add(view)
-    if (frosted) engine.prepare()
 
     return () => {
       engine.remove(view)
@@ -706,7 +706,7 @@ export function GlassLens({ value, orientation, disabled = false, surface: ownSu
       delete root.dataset.glassMoving
       delete root.dataset.glassTraveling
     }
-  }, [disabled, orientation, glass])
+  }, [disabled, orientation, glass, turn])
 
   useEffect(() => {
     syncRef.current?.(true)

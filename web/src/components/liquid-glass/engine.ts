@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react'
+
 export type Rgb = [number, number, number]
 export type Rgba = [number, number, number, number]
 
@@ -334,8 +336,6 @@ export type GlassView = {
 export type GlassEngine = {
   add: (view: GlassView) => void
   remove: (view: GlassView) => void
-  /** A lens with a `face` or `refraction.tab` is coming: gets its program ready ahead of the first frame that needs it. */
-  prepare: () => void
   /** Schedule a frame (call after changing state the springs read). */
   wake: () => void
   /**
@@ -2122,26 +2122,46 @@ void main() {
 }
 `
 
-function createEngine(): GlassEngine | null {
+function compileOn(gl: WebGL2RenderingContext, type: number, src: string) {
+  const s = gl.createShader(type)
+  if (!s) return null
+  gl.shaderSource(s, src)
+  gl.compileShader(s)
+  return s
+}
+
+/** The context and the two programs of the glass, sent to the GPU and not waited for. */
+type Started = { glCanvas: HTMLCanvasElement; gl: WebGL2RenderingContext; vs: WebGLShader; fs: WebGLShader; program: WebGLProgram; withFace: WebGLProgram | null }
+
+/**
+ * Desenrola: the kit compiled its programs while the page waited, which froze it for about 30 s
+ * the first time a browser saw them (later on they come from its cache). They are now started
+ * here, both at once, and `createEngine` runs when they are ready.
+ */
+function startPrograms(): Started | null {
   const glCanvas = document.createElement('canvas')
   const gl = glCanvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false })
   if (!gl) return null
-  const compile = (type: number, src: string) => {
-    const s = gl.createShader(type)
-    if (!s) return null
-    gl.shaderSource(s, src)
-    gl.compileShader(s)
-    return s
+  const link = (vs: WebGLShader, fs: WebGLShader | null) => {
+    const program = gl.createProgram()
+    if (!fs || !program) return null
+    gl.attachShader(program, vs)
+    gl.attachShader(program, fs)
+    // The two programs share one vertex buffer.
+    gl.bindAttribLocation(program, 0, 'a')
+    gl.linkProgram(program)
+    return program
   }
+  const vs = compileOn(gl, gl.VERTEX_SHADER, VERTEX)
+  const fs = compileOn(gl, gl.FRAGMENT_SHADER, FRAGMENT)
+  const program = vs && link(vs, fs)
+  if (!vs || !fs || !program) return null
+  return { glCanvas, gl, vs, fs, program, withFace: link(vs, compileOn(gl, gl.FRAGMENT_SHADER, FRAGMENT.replace('\n', '\n#define FACE\n'))) }
+}
+
+function createEngine({ glCanvas, gl, vs, fs, program, withFace }: Started): GlassEngine | null {
   /** A program of the glass, and what is kept of it: where its uniforms are and what they hold. */
   type Drawing = { program: WebGLProgram; at: Map<string, WebGLUniformLocation | null>; held: Map<string, [number, number, number, number]>; frostPassAt: WebGLUniformLocation | null; frostPassHeld: number }
-  const vs = compile(gl.VERTEX_SHADER, VERTEX)
-  const fs = compile(gl.FRAGMENT_SHADER, FRAGMENT)
-  const program = gl.createProgram()
-  if (!vs || !fs || !program) return null
-  gl.attachShader(program, vs)
-  gl.attachShader(program, fs)
-  gl.linkProgram(program)
   // A shader's own status is asked for only when linking fails: every such question waits for
   // the GPU, and a program that linked has answered it.
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
@@ -2366,7 +2386,7 @@ function createEngine(): GlassEngine | null {
   const mixerOf = () => {
     if (mixer !== undefined) return mixer
     mixer = null
-    const shader = compile(gl.FRAGMENT_SHADER, MIX)
+    const shader = compileOn(gl, gl.FRAGMENT_SHADER, MIX)
     const mixing = gl.createProgram()
     const fbo = gl.createFramebuffer()
     if (!shader || !mixing || !fbo) return null
@@ -2497,25 +2517,11 @@ function createEngine(): GlassEngine | null {
   const plain = drawingOf(program)
   let drawing = plain
   /**
-   * The program with the frosted face and the tab bar's lens in it (FACE in FRAGMENT): a page with
-   * neither never compiles it. `prepare` starts on it ahead of its first frame, off the main thread
-   * where the browser can; asked for its state before then, it would hold that thread up.
+   * The program with the frosted face and the tab bar's lens in it (FACE in FRAGMENT), linked by
+   * `startPrograms` along with the plain one.
    */
-  let faced: { started: WebGLProgram; ready?: Drawing } | null | undefined
-  const prepare = () => {
-    if (faced !== undefined) return
-    faced = null
-    const shader = compile(gl.FRAGMENT_SHADER, FRAGMENT.replace('\n', '\n#define FACE\n'))
-    const started = gl.createProgram()
-    if (!shader || !started) return
-    gl.attachShader(started, vs)
-    gl.attachShader(started, shader)
-    gl.bindAttribLocation(started, attr, 'a')
-    gl.linkProgram(started)
-    faced = { started }
-  }
+  let faced: { started: WebGLProgram; ready?: Drawing } | null = withFace && { started: withFace }
   const facedOf = () => {
-    prepare()
     if (!faced) return plain
     if (faced.ready) return faced.ready
     if (gl.getProgramParameter(faced.started, gl.LINK_STATUS)) return (faced.ready = drawing = drawingOf(faced.started))
@@ -4018,7 +4024,6 @@ function createEngine(): GlassEngine | null {
   })
 
   return {
-    prepare,
     add: (v) => {
       views.add(v)
       meltsChanged = true
@@ -4078,9 +4083,54 @@ function createEngine(): GlassEngine | null {
 
 let engine: GlassEngine | null | undefined
 
-/** The shared engine (created on first use, client only). `null` = no WebGL2: use the CSS look. */
+/** Set while the programs compile. */
+let starting = false
+let turn = 0
+const waiting = new Set<() => void>()
+
+function startEngine() {
+  const started = startPrograms()
+  if (!started) {
+    engine = null
+    return
+  }
+  const { gl, program, withFace } = started
+  const parallel = gl.getExtension('KHR_parallel_shader_compile')
+  // Without the extension there is no asking without waiting: the engine is made at once, as in the kit.
+  if (!parallel) {
+    engine = createEngine(started)
+    return
+  }
+  const done = (p: WebGLProgram | null) => !p || gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR) !== false
+  const begun = performance.now()
+  starting = true
+  const look = () => {
+    if (!gl.isContextLost() && !(done(program) && done(withFace))) {
+      setTimeout(look, performance.now() - begun < 1000 ? 10 : 100)
+      return
+    }
+    starting = false
+    engine = createEngine(started)
+    turn++
+    for (const tell of waiting) tell()
+  }
+  setTimeout(look)
+}
+
+/**
+ * The shared engine (started on first use, client only). `null` = use the CSS look: there is no
+ * WebGL2, or the programs are still compiling (`useGlassTurn` says when that ends).
+ */
 export function getGlassEngine(): GlassEngine | null {
   if (typeof window === 'undefined') return null
-  if (engine === undefined) engine = createEngine()
-  return engine
+  if (engine === undefined && !starting) startEngine()
+  return engine ?? null
 }
+
+const subscribe = (tell: () => void) => {
+  waiting.add(tell)
+  return () => void waiting.delete(tell)
+}
+
+/** Changes each time an engine becomes ready: an effect that asks for the engine depends on it. */
+export const useGlassTurn = () => useSyncExternalStore(subscribe, () => turn, () => 0)
