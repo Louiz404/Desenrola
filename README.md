@@ -97,6 +97,9 @@ informações" e em "Executar assim mesmo". Para conferir o arquivo antes, compa
 
 Remover fundo e Transcrever pedem para baixar um modelo de IA na primeira vez (490 MB e 1,1 GB). Dá para pausar e continuar.
 
+Fica tudo na pasta que você escolher, que pode ser em outro disco. Para tirar, use Configurações > Aplicativos do Windows ou o
+`unins000.exe` da própria pasta: ele pergunta se apaga também o histórico e os modelos.
+
 Na primeira abertura, os botões aparecem mais simples por cerca de 30 segundos, enquanto o efeito de vidro é preparado. Dá
 para usar tudo nesse meio-tempo.
 
@@ -122,7 +125,7 @@ para usar tudo nesse meio-tempo.
 | Processador e memória | Intel Xeon E5-2680 v4, 16 GB |
 | Placa de vídeo | AMD Radeon RX 7600, 8 GB |
 
-Nesse PC, a versão 0.1.0 passou por instalação, uso de todas as ferramentas, atualização por cima e desinstalação. Também testei
+Nesse PC, a versão 0.1.1 passou por instalação, uso de todas as ferramentas, atualização por cima e desinstalação. Também testei
 em uma pasta de usuário com acento e espaço, e transcrever simulando um PC sem placa compatível: funciona, mas 25 segundos de
 áudio levaram quase dois minutos.
 

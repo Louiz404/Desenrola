@@ -60,8 +60,8 @@ WelcomeLabel1=Solte e desenrola
 WelcomeLabel2=Imagens, vídeo, áudio e PDF num app só. Tudo acontece neste computador: nenhum arquivo seu é enviado.%n%nA instalação leva cerca de um minuto e não pede senha de administrador.
 ClickNext=
 WizardSelectDir=Onde instalar
-SelectDirDesc=A pasta sugerida serve para quase todo mundo.
-SelectDirLabel3=O Desenrola vai ficar nesta pasta:
+SelectDirDesc=Pode ser em outro disco. A pasta sugerida serve para quase todo mundo.
+SelectDirLabel3=Fica tudo nesta pasta, inclusive os modelos de IA:
 SelectDirBrowseLabel=Para usar outra, clique em Procurar.
 DiskSpaceGBLabel=Precisa de [gb] GB livres.
 DiskSpaceMBLabel=Precisa de [mb] MB livres.
@@ -84,7 +84,7 @@ Name: "atalho"; Description: "Criar atalho na área de trabalho"
 
 #ifndef Previa
 [InstallDelete]
-; Atualização: sai o programa antigo inteiro. Os arquivos da pessoa ficam em outra pasta.
+; Atualização: sai o programa antigo inteiro. Ficam as pastas dados e modelos.
 Type: filesandordirs; Name: "{app}\python"
 Type: filesandordirs; Name: "{app}\desenrola"
 Type: filesandordirs; Name: "{app}\web"
@@ -110,16 +110,33 @@ Filename: "{app}\python\pythonw.exe"; Parameters: "-m desenrola --janela"; Worki
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\python"
 Type: filesandordirs; Name: "{app}\desenrola"
+Type: filesandordirs; Name: "{app}\janela"
+Type: files; Name: "{app}\desenrola.log"
 Type: filesandordirs; Name: "{localappdata}\Desenrola\janela"
 
 [Code]
+{ Só as pastas do Desenrola: a pessoa pode ter instalado em um lugar com outras coisas dentro. }
+procedure ApagarDados(Casa: String);
+begin
+  DelTree(Casa + '\dados', True, True, True);
+  DelTree(Casa + '\modelos', True, True, True);
+  DelTree(Casa + '\janela', True, True, True);
+  DeleteFile(Casa + '\desenrola.log');
+  RemoveDir(Casa);
+end;
+
 procedure CurUninstallStepChanged(Passo: TUninstallStep);
 var
-  Casa: String;
+  App, Antiga: String;
 begin
-  Casa := ExpandConstant('{localappdata}\Desenrola');
-  if (Passo = usPostUninstall) and DirExists(Casa) and not UninstallSilent then
+  App := ExpandConstant('{app}');
+  Antiga := ExpandConstant('{localappdata}\Desenrola');
+  if (Passo = usPostUninstall) and not UninstallSilent and
+     (DirExists(App + '\dados') or DirExists(App + '\modelos') or DirExists(Antiga)) then
     if MsgBox('Apagar também o histórico, os resultados guardados no Desenrola e os modelos de IA baixados?' + #13#10#13#10 +
               'Os seus arquivos originais, nas suas pastas, não são tocados.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
-      DelTree(Casa, True, True, True);
+    begin
+      ApagarDados(App);
+      ApagarDados(Antiga);
+    end;
 end;

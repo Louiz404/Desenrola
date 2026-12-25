@@ -4,8 +4,17 @@ import os
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-# O instalador cria este arquivo. Instalado, o programa fica em uma pasta e os dados em outra, que sobrevive às atualizações.
-INSTALADO = (RAIZ / "instalado").exists()
-CASA = Path(os.environ["LOCALAPPDATA"], "Desenrola") if INSTALADO else RAIZ
+
+
+def _casa() -> Path:
+    """Fica tudo na pasta do programa, para caber no disco que a pessoa escolheu e sair junto com ele."""
+    if (RAIZ / "instalado").exists():  # criado pelo instalador
+        antiga = Path(os.environ["LOCALAPPDATA"], "Desenrola")  # onde a versão 0.1.0 guardava
+        if (antiga / "dados").exists():
+            return antiga
+    return RAIZ
+
+
+CASA = _casa()
 DADOS = CASA / "dados"
 MODELOS = CASA / "modelos"
