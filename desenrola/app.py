@@ -9,6 +9,7 @@ import shutil
 import tempfile
 import uuid
 import zipfile
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -23,10 +24,11 @@ from starlette.background import BackgroundTask
 from starlette.exceptions import HTTPException as ErroHTTP
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from . import modelos
 from .fila import Fila
+from .pastas import DADOS, RAIZ
 from .tools import FERRAMENTAS, transcricao
 
-RAIZ = Path(__file__).resolve().parent.parent
 FOLGA_DISCO = 2 * 1024**3
 LOCAIS = ["localhost", "127.0.0.1"]
 _RESERVADOS = {"con", "prn", "aux", "nul", *(f"{p}{n}" for p in ("com", "lpt") for n in range(1, 10))}
@@ -81,13 +83,13 @@ def nome_seguro(nome: str) -> str:
     return base + p.suffix[:12]
 
 
-def criar_app(dados: Path = RAIZ / "dados") -> FastAPI:
+def criar_app(dados: Path = DADOS, abrir_janela: Callable[[], None] | None = None) -> FastAPI:
     fila: Fila
 
     @asynccontextmanager
     async def vida(_: FastAPI):
         nonlocal fila
-        fila = Fila(dados)
+        app.state.fila = fila = Fila(dados)
         yield
         fila.fechar()
 
@@ -118,6 +120,27 @@ def criar_app(dados: Path = RAIZ / "dados") -> FastAPI:
     @app.get("/api/tools")
     def ferramentas():
         return [{"id": f.id, "nome": f.nome, "extensoes": sorted(f.extensoes)} for f in FERRAMENTAS.values()]
+
+    @app.get("/api/models")
+    def situacao_dos_modelos():
+        return modelos.situacao()
+
+    @app.post("/api/models/{id}/download")
+    def baixar_modelo(id: Literal["fundo", "transcrever"]):
+        modelos.baixar(id)
+        return modelos.situacao()
+
+    @app.post("/api/models/{id}/cancel")
+    def parar_modelo(id: Literal["fundo", "transcrever"]):
+        modelos.parar(id)
+        return modelos.situacao()
+
+    if abrir_janela:
+
+        @app.post("/api/window")
+        def janela():
+            abrir_janela()
+            return {"desenrola": True}
 
     @app.get("/api/tasks")
     def listar():

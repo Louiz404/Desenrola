@@ -12,8 +12,9 @@ from fractions import Fraction
 from pathlib import Path
 
 from ..contexto import Contexto, ErroTarefa
+from ..pastas import RAIZ
 
-_BIN = Path(__file__).resolve().parents[2] / "bin"
+_BIN = RAIZ / "bin"
 _SEM_JANELA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # Prioridade baixa: o PC continua usável durante uma conversão longa.
 _DISCRETO = _SEM_JANELA | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)

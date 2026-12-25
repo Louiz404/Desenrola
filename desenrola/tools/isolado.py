@@ -13,8 +13,8 @@ import time
 from pathlib import Path
 
 from ..contexto import Contexto, ErroTarefa
+from ..pastas import RAIZ
 
-_RAIZ = Path(__file__).resolve().parents[2]
 _DISCRETO = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 
 
@@ -25,7 +25,7 @@ def chamar(funcao: str, ctx: Contexto | None = None, limite: float | None = None
     ajudantes: list[int] = []  # processos do Office abertos pelo filho
     with tempfile.TemporaryFile() as erros:
         p = subprocess.Popen(
-            [sys.executable, "-m", "desenrola.filho"], cwd=_RAIZ, encoding="utf-8",
+            [sys.executable, "-m", "desenrola.filho"], cwd=RAIZ, encoding="utf-8",
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=erros,
             env={**os.environ, "PYTHONUTF8": "1", "PYTHONWARNINGS": "ignore"}, creationflags=_DISCRETO,
         )  # fmt: skip

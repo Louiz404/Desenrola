@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import logging
+import os
 import queue
 import re
 import subprocess
@@ -15,14 +16,14 @@ from pathlib import Path
 from typing import Literal
 
 from ..contexto import Contexto, ErroTarefa
+from ..pastas import MODELOS
 from .ffmpeg import _DISCRETO, SEGURO, ErroFFmpeg, _programa, rodar
 from .midia import Trecho, _abrir, _corte
 
 log = logging.getLogger("desenrola")
 
-_RAIZ = Path(__file__).resolve().parents[2]
-MODELO = _RAIZ / "modelos" / "whisper-large-v3.bin"
-VAD = _RAIZ / "modelos" / "silero-vad.bin"
+MODELO = MODELOS / "whisper-large-v3.bin"
+VAD = MODELOS / "silero-vad.bin"
 
 IDIOMAS = {
     "pt": "português", "en": "inglês", "es": "espanhol", "fr": "francês", "it": "italiano", "de": "alemão",
@@ -47,10 +48,22 @@ class Opcoes(Trecho):
     traduzir: bool = False
 
 
+def pronto() -> bool:
+    return MODELO.exists() and VAD.exists()
+
+
+def _perto(modelo: Path, pasta: Path) -> str:
+    """Caminho a partir da pasta de trabalho: o whisper tropeça em nomes de usuário com certas letras."""
+    try:
+        return os.path.relpath(modelo, pasta)
+    except ValueError:  # outro disco
+        return str(modelo)
+
+
 def transcrever(entrada: Path, pasta: Path, bruto: dict, ctx: Contexto) -> dict:
     op = Opcoes.model_validate(bruto)
-    if not MODELO.exists() or not VAD.exists():
-        raise ErroTarefa("Falta o modelo de transcrição na pasta modelos. O README explica como baixar.")
+    if not pronto():
+        raise ErroTarefa("Falta baixar o modelo desta ferramenta. Abra a tela dela e toque em Baixar.")
     m = _abrir(entrada)
     if not m.audios:
         raise ErroTarefa("Este vídeo não tem som.")
@@ -98,7 +111,7 @@ def _reconhecer(pasta: Path, op: Opcoes, ctx: Contexto, progresso: Callable[[flo
     registro = _whisper(
         # -dtw: tempos por palavra com erro de ~0,1 s (os comuns erram segundos); ele não funciona com flash attention.
         # -mc 40: o modelo só "lembra" do exemplo. Com o texto anterior, às vezes entra em repetição.
-        ["-f", "audio.wav", "-l", idioma, "--vad", "-vm", str(VAD), "-sns", "-ojf", "-of", "saida", "-pp",
+        ["-f", "audio.wav", "-l", idioma, "--vad", "-vm", _perto(VAD, pasta), "-sns", "-ojf", "-of", "saida", "-pp",
          "-dtw", "large.v3", "-nfa", "-mc", "40" if exemplo else "0",
          *(["--prompt", exemplo, "--carry-initial-prompt"] if exemplo else []), *(["-tr"] if op.traduzir else []), *extra],
         pasta, ctx, progresso,
@@ -121,7 +134,7 @@ def _detectar(pasta: Path, ctx: Contexto, extra: list[str]) -> str:
 
 def _whisper(args: list[str], pasta: Path, ctx: Contexto, progresso: Callable[[float], None]) -> str:
     """Roda o whisper-cli e devolve o que ele registrou."""
-    comando = [_programa("whisper-cli"), "-m", str(MODELO), *args]
+    comando = [_programa("whisper-cli"), "-m", _perto(MODELO, pasta), *args]
     p = subprocess.Popen(
         comando, cwd=pasta, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
         encoding="utf-8", errors="replace", creationflags=_DISCRETO,

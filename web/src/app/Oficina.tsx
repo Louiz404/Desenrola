@@ -5,6 +5,7 @@ import type { IdFerramenta, Opcoes } from "@/lib/api";
 import { NOMES } from "@/lib/receitas";
 import { Elo } from "@/lib/rota";
 import { aceita, type TELAS } from "@/lib/telas";
+import { BaixarModelo, useModelo } from "./Modelo";
 import { Palco } from "./Palco";
 import { type Pendente, Preparar } from "./Preparar";
 
@@ -21,6 +22,7 @@ export function Oficina(p: {
   children: ReactNode;
 }) {
   const { tela } = p;
+  const modelo = useModelo(tela.ferramenta);
   const itens = p.pendentes.filter((x) => aceita(tela, x.tipo));
   const voltar = (
     <Elo href="/" className="flex w-fit items-center gap-1.5 rounded-lg px-1 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring">
@@ -37,9 +39,11 @@ export function Oficina(p: {
             <h1 className="text-3xl font-semibold tracking-[-0.035em] sm:text-4xl">{tela.titulo}</h1>
             <GlassButton icon={<Plus />} iconPosition="start" onClick={p.escolher}>Adicionar mais</GlassButton>
           </header>
-          <Preparar tela={tela} itens={itens} ocupado={p.ocupado} tirar={p.tirar} ordenar={p.ordenar} processar={p.processar} />
+          <BaixarModelo {...modelo} />
+          <Preparar tela={tela} itens={itens} ocupado={p.ocupado} tirar={p.tirar} ordenar={p.ordenar} processar={p.processar} semModelo={modelo.falta} />
         </>
       ) : (
+        <>
         <Palco
           cor={tela.cor}
           arrastando={p.arrastando}
@@ -48,6 +52,8 @@ export function Oficina(p: {
           botao={`Escolher ${tela.tipos.length > 1 ? "arquivos" : NOMES[tela.tipos[0]][1]}`}
           escolher={p.escolher}
         />
+        <BaixarModelo {...modelo} />
+        </>
       )}
       {p.children}
     </>

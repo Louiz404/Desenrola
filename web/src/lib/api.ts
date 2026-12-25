@@ -56,6 +56,15 @@ async function pedir<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const listarFerramentas = () => pedir<Ferramenta[]>("/api/tools");
+export type Modelo = {
+  estado: "falta" | "baixando" | "conferindo" | "preparando" | "pronto";
+  tamanho: number;
+  baixado: number;
+  erro: string | null;
+};
+export const listarModelos = () => pedir<Record<string, Modelo>>("/api/models");
+export const baixarModelo = (id: string) => pedir<Record<string, Modelo>>(`/api/models/${id}/download`, { method: "POST" });
+export const pararModelo = (id: string) => pedir<Record<string, Modelo>>(`/api/models/${id}/cancel`, { method: "POST" });
 export const listarTarefas = () => pedir<Tarefa[]>("/api/tasks");
 export const apagarLote = (lote: string) => pedir(`/api/batches/${lote}`, { method: "DELETE" });
 export const cancelar = (id: string) => pedir(`/api/tasks/${id}/cancel`, { method: "POST" });

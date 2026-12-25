@@ -8,7 +8,8 @@ from pathlib import Path
 
 import uvicorn
 
-from .app import RAIZ, criar_app
+from .app import criar_app
+from .pastas import DADOS
 
 PORTA = 8420
 
@@ -17,8 +18,13 @@ def main() -> None:
     p = argparse.ArgumentParser(prog="desenrola")
     p.add_argument("--porta", type=int, default=PORTA)
     p.add_argument("--sem-navegador", action="store_true")
-    p.add_argument("--dados", type=Path, default=RAIZ / "dados", help="onde guardar arquivos e histórico")
+    p.add_argument("--dados", type=Path, default=DADOS, help="onde guardar arquivos e histórico")
+    p.add_argument("--janela", action="store_true", help="abre em janela própria e encerra quando ela fecha")
     args = p.parse_args()
+    if args.janela:
+        from .janela import main as com_janela
+
+        return com_janela(args.dados)
     url = f"http://localhost:{args.porta}"
 
     with socket.socket() as s:

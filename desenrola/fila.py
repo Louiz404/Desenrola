@@ -146,6 +146,9 @@ class Fila:
         linhas = self._sql("SELECT * FROM tarefas WHERE id=?", (id,))
         return self._dict(linhas[0]) if linhas else None
 
+    def ocupada(self) -> bool:
+        return bool(self._sql("SELECT 1 FROM tarefas WHERE estado IN ('fila', 'rodando') LIMIT 1"))
+
     def listar(self) -> list[dict]:
         return [self._dict(t) for t in self._sql("SELECT * FROM tarefas ORDER BY criada DESC")]
 

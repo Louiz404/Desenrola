@@ -16,10 +16,11 @@ from typing import Literal
 from pydantic import BaseModel, model_validator
 
 from ..contexto import Contexto, ErroTarefa
-from .isolado import _DISCRETO, _RAIZ
+from ..pastas import MODELOS, RAIZ
+from .isolado import _DISCRETO
 
-MODELO = _RAIZ / "modelos" / "birefnet.onnx"
-MODELO_LEVE = _RAIZ / "modelos" / "birefnet-leve.onnx"  # feito por otimizar_fundo: mesmo recorte, 5x mais rápido
+MODELO = MODELOS / "birefnet.onnx"
+MODELO_LEVE = MODELOS / "birefnet-leve.onnx"  # feito por otimizar_fundo: mesmo recorte, 5x mais rápido
 OCIOSO = 15  # segundos até devolver a memória da placa de vídeo
 LIMITE = 240
 
@@ -40,6 +41,10 @@ def _modelo() -> Path:
     return MODELO_LEVE if MODELO_LEVE.exists() else MODELO
 
 
+def pronto() -> bool:
+    return _modelo().exists()
+
+
 class _Falha(RuntimeError):
     """O arquivo não pôde ser processado, mas o processo do modelo continua bom."""
 
@@ -56,7 +61,7 @@ class _Motor:
         self._erros = tempfile.TemporaryFile()
         self._linhas = linhas = queue.Queue()
         self._processo = p = subprocess.Popen(
-            [sys.executable, "-m", "desenrola.tools.fundo_filho", str(_modelo())], cwd=_RAIZ, encoding="utf-8",
+            [sys.executable, "-m", "desenrola.tools.fundo_filho", str(_modelo())], cwd=RAIZ, encoding="utf-8",
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self._erros,
             env={**os.environ, "PYTHONUTF8": "1"}, creationflags=_DISCRETO,
         )  # fmt: skip
@@ -134,7 +139,7 @@ motor = _Motor()
 
 
 def remover(entrada: Path, pasta: Path, op: dict, ctx: Contexto) -> dict:
-    if not _modelo().exists():
-        raise ErroTarefa("Falta o modelo de IA em modelos/birefnet.onnx. O README explica como baixar.")
+    if not pronto():
+        raise ErroTarefa("Falta baixar o modelo desta ferramenta. Abra a tela dela e toque em Baixar.")
     r = motor.pedir(ctx, entrada=str(entrada), pasta=str(pasta), **op)
     return {**r, "nome": f"{entrada.stem} (sem fundo){Path(r['arquivo']).suffix}"}

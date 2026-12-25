@@ -22,6 +22,7 @@ export function Preparar(p: {
   tela: (typeof TELAS)[number];
   itens: Pendente[];
   ocupado: boolean;
+  semModelo: boolean;
   tirar: (chaves: string[]) => void;
   ordenar: (itens: Pendente[]) => void;
   processar: (f: IdFerramenta, opcoes: Opcoes, itens: Pendente[]) => void;
@@ -59,8 +60,9 @@ export function Preparar(p: {
   }
 
   // O que falta para poder começar, dito perto do botão.
-  const falta =
-    receita.unico && !unico
+  const falta = p.semModelo
+    ? "Baixe o modelo para continuar."
+    : receita.unico && !unico
       ? "Deixe só um PDF para organizar as páginas."
       : ferramenta === "pdf_organizar" && !paginas
         ? "Mude alguma página para continuar."

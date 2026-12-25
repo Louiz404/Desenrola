@@ -8,7 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from desenrola.app import RAIZ, criar_app, nome_seguro
+from desenrola.app import criar_app, nome_seguro
+from desenrola.pastas import RAIZ
 
 
 @pytest.fixture

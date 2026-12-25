@@ -172,9 +172,11 @@ def main() -> None:
         modelo = onnx.load(MODELO)
         _reescrever(modelo, formas)
         onnx.save(modelo, rascunho)
-        placa = "DmlExecutionProvider" in ort.get_available_providers()
         pronto = Path(pasta, "b.onnx")
-        _simplificar(rascunho, pronto, "DmlExecutionProvider" if placa else "CPUExecutionProvider")
+        try:
+            _simplificar(rascunho, pronto, "DmlExecutionProvider")
+        except Exception:  # sem placa compatível
+            _simplificar(rascunho, pronto, "CPUExecutionProvider")
         pronto.replace(MODELO_LEVE)
     print(f"Pronto: {MODELO_LEVE}")
 

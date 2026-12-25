@@ -6,6 +6,7 @@ Uma linha JSON por pedido no stdin, uma ou mais mensagens JSON por linha no stdo
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -25,7 +26,13 @@ _DESVIO = np.array([0.229, 0.224, 0.225], np.float32)
 class Modelo:
     def __init__(self, caminho: str):
         self.caminho = caminho
-        self._abrir(placa="DmlExecutionProvider" in ort.get_available_providers())
+        placa = "DmlExecutionProvider" in ort.get_available_providers()
+        try:
+            self._abrir(placa)
+        except Exception:
+            if not placa:
+                raise
+            self._abrir(placa=False)  # PC sem placa compatível com DirectX 12
 
     def _abrir(self, placa: bool) -> None:
         op = ort.SessionOptions()
@@ -35,7 +42,7 @@ class Modelo:
             # Fundido num bloco só, o grafo pede mais memória de vídeo e transborda para a RAM.
             op.add_session_config_entry("ep.dml.disable_graph_fusion", "1")
         else:
-            op.intra_op_num_threads = 10
+            op.intra_op_num_threads = min(10, os.cpu_count() or 4)
         self.placa = placa
         self.sessao = ort.InferenceSession(
             self.caminho, op, providers=["DmlExecutionProvider" if placa else "CPUExecutionProvider"]
@@ -154,7 +161,7 @@ def remover(modelo: Modelo, dizer, entrada: str, pasta: str, fundo: str, formato
         "arquivo": f"resultado.{formato}",
         "info": {
             "de": [w, h], "para": [v.width, v.height], "formato": formato,
-            "nota": None if modelo.placa else "Feito pelo processador: a placa de vídeo estava ocupada.",
+            "nota": None if modelo.placa else "Feito pelo processador: a placa de vídeo não estava disponível.",
         },
     }  # fmt: skip
 
